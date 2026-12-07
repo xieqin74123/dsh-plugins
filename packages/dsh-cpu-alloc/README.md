@@ -12,7 +12,7 @@
 ## 功能
 
 - **CPU 栏**：输入框上方靠右显示 `CPU 全部 · 8` 或 `CPU 4 / 8`，与左侧的执行目标、Python 环境分开；点击后弹出分配菜单。
-- **物理核心，而非逻辑核心**：探测脚本按 `(socket, core)` 去重统计物理核心；同时读取在线逻辑 CPU 数、进程可用 CPU 数（affinity）和 cgroup 配额，分配上限取这几项的最小值，因此容器 / Slurm 等受限环境不会显示整机的核心数。
+- **物理核心，而非逻辑核心**：探测脚本优先用 sysfs 的 `thread_siblings_list` 统计物理核心（同一核心的线程共享同一个 list），再退回 `/proc/cpuinfo` 的 `(socket, core)` 去重、`lscpu`、`sysctl`；同时读取在线逻辑 CPU 数、进程可用 CPU 数（affinity）和 cgroup 配额，分配上限取这几项的最小值，因此容器 / Slurm 等受限环境不会显示整机的核心数。
 - **按目标探测**：目标来自 SSH 插件的 `ssh-target` 状态。切换 SSH 目标后，CPU 栏自动重新探测新目标；每个目标的结果按 TTL 缓存，菜单右上角可强制重新探测。
 - **持久分配**：分配结果折叠进 `cpu-alloc` session projection，刷新页面、重连、恢复会话后仍然保持；分配记录绑定在“当时的目标”上，切到其它目标时自动按“全部”处理，切回原目标时恢复原分配。
 - **对话上下文**：分配或清除分配时注入一条用户上下文消息，说明目标、可用核心数、分配核心数和应使用的并行参数。
@@ -75,7 +75,7 @@ bundle 的 patch 默认写入以下配置，可在 `~/.dsh/profiles/web/cordis.p
 
 | 记录 | 来源 |
 |---|---|
-| `PHYSICAL` | `/proc/cpuinfo` 的 `physical id` + `core id` 去重；否则 `lscpu -p=CORE,SOCKET` 去重；macOS/BSD 用 `sysctl hw.physicalcpu` / `kern.smp.cores`；最后退回逻辑 CPU 数 |
+| `PHYSICAL` | Linux 优先按 sysfs `thread_siblings_list` 去重（每个物理核心一个 list，能正确处理 ARM 大小核与 SMT）；再退回 `/proc/cpuinfo` 的 `physical id` + `core id` 去重、`lscpu -p=CORE,SOCKET` 去重（并用 `Thread(s) per core` 修正 ARM 上 core id 跨簇重复导致的低估）、macOS/BSD 的 `sysctl hw.physicalcpu` / `kern.smp.cores`；最后退回逻辑 CPU 数 |
 | `LOGICAL` | `getconf _NPROCESSORS_ONLN`，否则 `/proc/cpuinfo` 计数 |
 | `AFFINITY` | `nproc`（GNU nproc 遵守 `sched_getaffinity`） |
 | `QUOTA` | cgroup v2 `cpu.max` 或 v1 `cpu.cfs_quota_us / cpu.cfs_period_us`，向上遍历进程所在 cgroup |

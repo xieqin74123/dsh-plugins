@@ -2,15 +2,17 @@
  * CPU topology probe and its output parser.
  *
  * The same POSIX `sh` fragment runs on localhost and on an SSH host. It reports
- * the number of *physical* cores (unique socket/core pairs, `hw.physicalcpu`,
- * or `kern.smp.cores`), the logical CPU count, the process affinity count, and
- * an optional cgroup CPU quota. The allocation limit is the smallest of those,
- * because a container or a scheduler allocation can hand out fewer CPUs than
- * the machine physically has.
+ * the number of *physical* cores (distinct sysfs thread sibling lists, unique
+ * socket/core pairs, `hw.physicalcpu`, or `kern.smp.cores`), the logical CPU
+ * count, the process affinity count, and an optional cgroup CPU quota. The
+ * allocation limit is the smallest of those, because a container or a
+ * scheduler allocation can hand out fewer CPUs than the machine physically
+ * has.
  *
- * Discovery is deliberately dependency-light: `getconf`, `nproc`, `awk`,
- * `lscpu`, `sysctl`, and `/proc/cpuinfo` only. Output records are tab-separated
- * between two markers, so login-shell noise cannot be mistaken for a count.
+ * Discovery is deliberately dependency-light: sysfs CPU topology, `getconf`,
+ * `nproc`, `awk`, `lscpu`, `sysctl`, and `/proc/cpuinfo` only. Output records
+ * are tab-separated between two markers, so login-shell noise cannot be
+ * mistaken for a count.
  *
  * @module @local/dsh-cpu-alloc/lib/probe
  */
@@ -56,11 +58,29 @@ if command -v nproc >/dev/null 2>&1; then
 fi
 case "$affinity" in ''|*[!0-9]*) affinity= ;; esac
 
-# Physical cores: unique (socket, core) pairs from /proc/cpuinfo first, then
-# lscpu; both avoid conflating SMT threads with cores.
+# Physical cores, in order of reliability. The kernel topology is first: every
+# thread of one physical core shares the same thread_siblings_list, so distinct
+# lists are physical cores. It is the only source that stays correct on
+# heterogeneous ARM clusters, where lscpu's core IDs restart per cluster (a
+# 10+10 hybrid machine such as GB10 otherwise looks like a 10-core machine).
 physical=
 source=
-if [ -r /proc/cpuinfo ]; then
+if [ -d /sys/devices/system/cpu ]; then
+  _siblings=$(for _dir in /sys/devices/system/cpu/cpu[0-9]*; do
+    [ -d "$_dir/topology" ] || continue
+    if [ -r "$_dir/online" ] && [ "$(cat "$_dir/online" 2>/dev/null)" != "1" ]; then continue; fi
+    _list=$(cat "$_dir/topology/thread_siblings_list" 2>/dev/null)
+    if [ -n "$_list" ]; then printf '%s\n' "$_list"; fi
+  done | sort -u | wc -l | tr -d ' ')
+  case "$_siblings" in
+    ''|*[!0-9]*) ;;
+    *) if [ "$_siblings" -gt 0 ]; then physical=$_siblings; source=sysfs; fi ;;
+  esac
+fi
+
+# Then unique (socket, core) pairs from /proc/cpuinfo, then lscpu; both avoid
+# conflating SMT threads with cores.
+if [ -z "$physical" ] && [ -r /proc/cpuinfo ]; then
   physical=$(awk '
     /^physical id[[:space:]]*:/ {
       text = $0
@@ -90,6 +110,34 @@ if [ -z "$physical" ] && command -v lscpu >/dev/null 2>&1; then
     END { if (total > 0) print total }
   ' 2>/dev/null)
   case "$physical" in ''|*[!0-9]*) physical= ;; *) source=lscpu ;; esac
+fi
+
+# lscpu's core IDs can restart per heterogeneous cluster, so the pair count
+# above can undercount (a 10+10 hybrid machine looks like 10 cores). When all
+# CPU groups report the same threads-per-core, online CPUs divided by that
+# number is the physical core count; only use it when it is larger.
+if [ "$source" = "lscpu" ] && [ -n "$logical" ]; then
+  _threads=$(lscpu 2>/dev/null | awk -F: '
+    /^Thread\\(s\\) per core:/ {
+      value = $2
+      gsub(/[^0-9]/, "", value)
+      if (value + 0 > 0) { seen[value] = 1; count++ }
+    }
+    END {
+      if (count > 0) {
+        n = 0
+        for (key in seen) { n++; only = key }
+        if (n == 1) print only
+      }
+    }
+  ' 2>/dev/null)
+  if [ -n "$_threads" ] && [ "$_threads" -gt 0 ]; then
+    _derived=$(( logical / _threads ))
+    if [ "$_derived" -gt "$physical" ]; then
+      physical=$_derived
+      source=lscpu-threads
+    fi
+  fi
 fi
 
 # macOS and the BSDs expose the physical count through sysctl.
