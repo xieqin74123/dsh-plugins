@@ -1,0 +1,13 @@
+# Insert the queue-submission guide and its settings. A later profile patch can
+# override `config` by matching this row id.
+- insert:
+    - id: queue-plan
+      name: '@local/dsh-queue-plan'
+      config:
+        discoveryTimeoutMs: 30000
+        cacheTtlMs: 60000
+        maxOutputBytes: 1048576
+        nodeLimit: 60
+        maxNodes: 5000
+        maxArraySize: 10000
+        enableCommands: true

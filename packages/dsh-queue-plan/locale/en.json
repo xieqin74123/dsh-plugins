@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Queue submission",
+    "description": "Detect the queue system on the execution target (Slurm, OpenPBS, SGE, LSF and others), validate nodes, CPUs, memory, GPUs, walltime and array settings, and inject the submission parameters into the conversation."
+  }
+}

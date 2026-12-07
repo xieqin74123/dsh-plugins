@@ -12,10 +12,11 @@
 DeepSeek Harness（DSH）Web 的一组插件，按 **bundle** 方式安装：把插件的
 GitHub 地址粘贴到 **Plugins → 添加插件** 即可，不需要 npm 包，也不需要构建。
 
-English: five bundles for DeepSeek Harness Web — SSH execution target,
-Python/Conda environment, CPU allocation, GPU sandbox access, and per-session
-desktop notifications. Each bundle is installed from the Plugins page by
-pasting its GitHub URL (a pnpm Git-subdirectory spec); there is no build step.
+English: six bundles for DeepSeek Harness Web — SSH execution target,
+Python/Conda environment, CPU allocation, GPU sandbox access, batch-queue
+submission guidance, and per-session desktop notifications. Each bundle is
+installed from the Plugins page by pasting its GitHub URL (a pnpm
+Git-subdirectory spec); there is no build step.
 
 ## 插件
 
@@ -25,6 +26,7 @@ pasting its GitHub URL (a pnpm Git-subdirectory spec); there is no build step.
 | [`@local/dsh-python-env`](packages/dsh-python-env/README.md) | Python/Conda 环境选择；`python_envs` / `python_exec` | 需要 `ssh-hosts` 提供的 `sshExecution` 服务 |
 | [`@local/dsh-cpu-alloc`](packages/dsh-cpu-alloc/README.md) | 物理 CPU 核心分配；`cpu_info` 工具与 `DSH_CPUS` 环境事实 | 可选依赖 `ssh-hosts` |
 | [`@local/dsh-gpu-access`](packages/dsh-gpu-access/README.md) | 沙箱内 GPU 设备访问开关（`/gpu`） | — |
+| [`@local/dsh-queue-plan`](packages/dsh-queue-plan/README.md) | 队列系统检测与提交参数指引；`queue_info` 工具与 `/queue` | 可选依赖 `ssh-hosts` |
 | [`@local/dsh-session-notify`](packages/dsh-session-notify/README.md) | 会话完成 / 等待回答的桌面通知 | — |
 
 ## 安装
@@ -38,6 +40,7 @@ https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-ssh-hosts
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-python-env
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-cpu-alloc
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-gpu-access
+https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-queue-plan
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-session-notify
 ```
 
@@ -70,9 +73,9 @@ git clone https://github.com/xieqin74123/dsh-plugins.git
 
 ## 一起用时是什么样
 
-- 输入框上方是一行 chip：左侧「执行目标」「环境」，右侧「CPU」「GPU」；首屏
+- 输入框上方是一行 chip：左侧「执行目标」「环境」，右侧「CPU」「GPU」「队列」；首屏
   （新会话）和会话中的布局一致，左右边缘与输入卡片对齐。
-- 每轮用户消息都会附带一条 `session-settings` 上下文快照（四个插件合并为
+- 每轮用户消息都会附带一条 `session-settings` 上下文快照（五个插件合并为
   一条），长对话或上下文压缩后 Agent 也不会忘记当前设置；Agent 自己的多步
   工具循环不会重复注入。
 - `dsh-session-notify` 在输入框右下角、模型选择器旁显示一个铃铛，按会话
@@ -81,8 +84,8 @@ git clone https://github.com/xieqin74123/dsh-plugins.git
 ## 配置
 
 每个插件在 profile 的 patch 层里各有一行（`ssh-hosts`、`python-env`、
-`cpu-alloc`、`gpu-access`、`session-notify`），可配置字段见各插件 README
-的「配置」一节。
+`cpu-alloc`、`gpu-access`、`queue-plan`、`session-notify`），可配置字段见
+各插件 README 的「配置」一节。
 
 ## 安全
 

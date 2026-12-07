@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "队列提交",
+    "description": "检测执行目标上的 Slurm、OpenPBS、SGE、LSF 等队列系统，校验节点、CPU、内存、GPU、墙钟和 Array 设置，并把提交参数注入会话。"
+  }
+}
