@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-queue-plan",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Detect the queue system on the current DSH execution target (Slurm, OpenPBS/PBS Pro/Torque, SGE, LSF, HTCondor) and guide job submission with validated nodes, CPUs, memory, GPUs, walltime and array settings.",
   "author": "Qin Xie",
   "license": "MIT",

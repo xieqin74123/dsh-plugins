@@ -694,3 +694,24 @@ test('probe script covers all systems, is framed, and passes sh -n', () => {
 
   assert.equal(execFileSync('sh', ['-n'], { input: script, encoding: 'utf8' }), '')
 })
+
+test('Slurm: sinfo error lines are not parsed as partitions', () => {
+  const catalog = parseQueueProbe(probeOutput({
+    sections: {
+      'slurm.version': 'sinfo: error: resolve_ctls_from_dns_srv: res_nsearch error',
+      'slurm.info': [
+        'sinfo: error: _establish_config_source: failed to fetch config',
+        'sinfo: fatal: Could not establish a configuration source',
+      ].join('\n'),
+      'slurm.nodes': [
+        'sinfo: error: resolve_ctls_from_dns_srv: res_nsearch error',
+        'sinfo: fatal: Could not establish a configuration source',
+      ].join('\n'),
+    },
+  }))
+  assertCatalogShape(catalog)
+  assert.equal(catalog.scheduler, 'slurm')
+  assert.deepEqual(queueNames(catalog), [])
+  assert.deepEqual(catalog.pool, [])
+  assert.match(catalog.error, /no usable queue data/)
+})

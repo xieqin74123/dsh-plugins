@@ -36,6 +36,7 @@ import {
   planContextText,
   schedulerLabel,
 } from './lib/directives.js'
+import { commitPlan, planApplies, planFor } from './lib/plans.js'
 
 /* ── Per-turn session settings snapshot ───────────────────────────────────
    A long run or a compaction must not lose these dock settings, so every
@@ -180,8 +181,9 @@ const stateSchema = zod.object({
     id: zod.string(),
     args: zod.string(),
   }).optional(),
-  /** The applied queue plan, or null when the user never applied one. */
-  plan: planSchema.nullable(),
+  /** Applied queue plans keyed by execution target key, so switching targets
+   *  and switching back restores that target's own plan. */
+  plans: zod.record(zod.string(), planSchema),
   /** In-flight `/queue apply|off`; the plan commits only after success. */
   pendingApply: zod.object({
     id: zod.string(),
@@ -236,7 +238,7 @@ function initialSelectionState() {
   return {
     sshCommand: LOCAL_COMMAND,
     sshArgs: '',
-    plan: null,
+    plans: {},
     revision: 0,
   }
 }
@@ -378,7 +380,7 @@ function settingsQueueText(selection) {
     return `Queue submission is not configured on this target (${schedulerLabel(record)} available); do not add scheduler directives unless the user asks.`
   }
   if (!applied) {
-    return `A recorded queue plan belongs to a different target; it does not apply on ${targetSummary(target)}. Do not add scheduler directives unless the user asks.`
+    return `A queue plan is saved for ${targetSummary(target)} but was recorded under a different queue system; it does not apply. Do not add scheduler directives unless the user asks.`
   }
   if (!plan.enabled) {
     return 'The user turned queue submission off for this conversation; do not add scheduler directives or submit through the scheduler.'
@@ -477,11 +479,9 @@ export function apply(ctx, config = {}) {
     const state = readSelectionState(session) ?? initialSelectionState()
     const target = resolveSessionTarget(session)
     const record = catalogs.get(target.key)
-    const plan = state.plan ?? null
-    const sameTarget = plan !== null && plan.targetKey === target.key
-    const applied = sameTarget
-      && (plan.scheduler === 'none' || record === undefined || plan.scheduler === record.scheduler)
-    return { state, target, record, plan, sameTarget, applied }
+    const plan = planFor(state, target.key)
+    const applied = planApplies(plan, target.key, record?.scheduler)
+    return { state, target, record, plan, applied }
   }
 
   async function runOnTarget(target, command, options) {
@@ -738,12 +738,8 @@ export function apply(ctx, config = {}) {
   }
 
   function planForView(projected, target, record) {
-    const plan = projected.plan ?? null
-    if (plan === null) return { plan: null, applied: false }
-    const sameTarget = plan.targetKey === target.key
-    const applied = sameTarget
-      && (plan.scheduler === 'none' || record === undefined || plan.scheduler === record.scheduler)
-    return { plan, applied }
+    const plan = planFor(projected, target.key)
+    return { plan, applied: planApplies(plan, target.key, record?.scheduler) }
   }
 
   async function initializeProjection() {
@@ -766,7 +762,7 @@ export function apply(ctx, config = {}) {
       projection = await ctx.sessionProjections.register({
         key: PROJECTION_KEY,
         stateSchema,
-        stateVersion: 1,
+        stateVersion: 2,
         init: () => initialSelectionState(),
         apply: (previous, event) => {
           // Discovery is asynchronous and starts after `command/run` is
@@ -790,8 +786,10 @@ export function apply(ctx, config = {}) {
               next.pendingApply = undefined
               // Only a successful selection command commits the plan; a
               // rejected resource or a failed context injection keeps the old one.
+              // Plans are keyed by target, so applying on another target (or
+              // turning queues off there) never replaces this target's plan.
               if (event.data.kind === 'success') {
-                next.plan = pendingApply.plan
+                next.plans = commitPlan(previous, pendingApply.plan)
               }
             }
             return next
@@ -823,7 +821,7 @@ export function apply(ctx, config = {}) {
               ...previous,
               pendingApply: {
                 id: event.data.commandId,
-                plan: disabledPlan(catalog, target.key, previous.plan),
+                plan: disabledPlan(catalog, target.key, planFor(previous, target.key)),
               },
             }
           }
@@ -966,7 +964,6 @@ export function apply(ctx, config = {}) {
             target: LOCAL_TARGET,
             record: catalogs.get(LOCAL_TARGET.key),
             plan: null,
-            sameTarget: false,
             applied: false,
           }
         : selectionFor(agent.session)
@@ -1015,7 +1012,7 @@ export function apply(ctx, config = {}) {
       } else if (!selection.applied) {
         lines.push(
           '',
-          'A recorded queue plan belongs to a different execution target or queue system, so it does not apply here.',
+          'A queue plan is saved for this target but was recorded under a different queue system, so it does not apply here.',
           'Do not reuse its queues or directives; ask the user to configure the queue bar for this target.',
         )
       } else if (selection.plan.enabled !== true) {

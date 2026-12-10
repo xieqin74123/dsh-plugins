@@ -488,11 +488,15 @@ function applySlurmPartitions(body, partitions) {
 }
 
 /** `sinfo -h -o "%P|%a|%l|%D|%t|%c|%m|%G"`: limits and missing partitions. */
+const SLURM_NAME = /^[A-Za-z0-9_.-]{1,128}$/
+
 function applySlurmInfo(body, partitions) {
   for (const line of linesOf(body)) {
     const fields = line.split('|')
     const name = String(fields[0] ?? '').trim().replace(/\*+$/, '')
-    if (name === '') continue
+    // `sinfo` may print error text without any pipes; never turn that into a
+    // partition name.
+    if (name === '' || fields.length < 4 || !SLURM_NAME.test(name)) continue
     const draft = slurmDraft(partitions, name)
     if (!draft.hasState) {
       const state = slurmPartitionState(fields[1])
@@ -513,7 +517,7 @@ function applySlurmNodes(body, partitions) {
     const fields = line.split('|')
     const partition = String(fields[0] ?? '').trim().replace(/\*+$/, '')
     const name = String(fields[1] ?? '').trim()
-    if (partition === '' || name === '') continue
+    if (fields.length < 4 || !SLURM_NAME.test(partition) || !SLURM_NAME.test(name)) continue
     const draft = slurmDraft(partitions, partition)
     if (draft.sampleNames.has(name)) continue
     draft.sampleNames.add(name)
