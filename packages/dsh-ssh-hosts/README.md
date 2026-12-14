@@ -8,6 +8,7 @@
 
 - **执行目标栏**：聊天输入框上方常驻一条「执行目标」栏，显示当前是 `localhost` 还是某台 SSH 主机；点击后可在 `localhost` 和 `~/.ssh/config` 中的主机之间切换。
 - **localhost 选项**：随时可以切回本机；切回后系统提示会要求 Agent 使用本地 `bash` / `read` / `write` 等工具，而不是 `ssh_exec`。
+- **目标锁定**：目标为 SSH 主机时是硬约束：`ssh_exec` 省略 `host` 时自动使用当前目标，指定其他主机直接报错；`bash` 中直接 `ssh` 到其他别名会在执行前被拦截。需要换主机时先切换目标栏（可用配置 `strictTarget` 关闭）。
 - **主机列表**：解析 `~/.ssh/config`（含 `Include`），并用 `ssh -G` 解析每个 Host 实际生效的 `user`、`hostname`、`port`、`ProxyJump`。
 - **持久选择**：当前目标通过 session projection 从 `command/run` 事件折叠得出，刷新页面、重连、恢复会话后仍然保持；不是仅存在于浏览器内存里的状态。
 - **对话上下文**：切换目标时注入一条用户上下文消息，说明新的目标以及 Agent 应使用的工具。Agent 在下一条消息即可看到它。
@@ -43,6 +44,7 @@ bundle 的 patch 默认写入以下配置，可在 `~/.dsh/profiles/web/cordis.p
     maxTimeoutMs: 600000
     maxOutputBytes: 131072
     enableCommands: true
+    strictTarget: true
 ```
 
 | 字段 | 默认值 | 说明 |
@@ -55,6 +57,7 @@ bundle 的 patch 默认写入以下配置，可在 `~/.dsh/profiles/web/cordis.p
 | `maxTimeoutMs` | `600000` | `ssh_exec` 允许的最大超时 |
 | `maxOutputBytes` | `131072` | stdout / stderr 各自保留的尾部长度 |
 | `enableCommands` | `true` | 是否注册 `/ssh`；关闭后目标栏无法切换目标 |
+| `strictTarget` | `true` | 当前目标是某台 SSH 主机时，拒绝目标之外的主机：`ssh_exec` 的 `host` 必须等于当前目标（省略时自动使用目标），`bash` 里直接调用 `ssh` 去别的别名也会被拦截。设为 `false` 恢复跨主机调用 |
 
 ## 供其他插件使用
 
@@ -76,6 +79,7 @@ bundle 的 patch 默认写入以下配置，可在 `~/.dsh/profiles/web/cordis.p
 - `ssh` 进程使用 `spawn` + 参数数组启动，别名和路径不会经过本地 shell；远程命令本来就会交给远端登录 shell 执行。`sshExecution.run` 的 `localhost` 分支按设计通过本地 `bash -c` 执行。
 - 使用 `BatchMode=yes`：不会弹出密码提示，主机必须已经信任本机密钥，且 host key 必须已接受。未知 host key 会直接失败并在 stderr 中说明。
 - 超时或取消会杀掉本地 `ssh` 进程组；远端命令可能仍继续运行。
+- `strictTarget` 默认开启时，目标栏是硬约束而不是提示：目标为 SSH 主机时，`ssh_exec` 不允许指定其他主机，`bash` 中的直接 `ssh` 调用也会在工具执行前被拒绝。需要换主机时先切换目标栏。带 here-document 的复合脚本和 `rsync` / `scp` 等非 `ssh` 命令不做逐条解析；系统提示要求 Agent 不要用它们绕过目标。
 - 与 `bash` 工具一样，`ssh_exec` 是模型可调用的执行能力，请在可信的会话和 Agent 配置中使用。
 
 ## 目录

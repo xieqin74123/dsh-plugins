@@ -8,3 +8,4 @@
         connectTimeoutSeconds: 10
         defaultTimeoutMs: 120000
         maxTimeoutMs: 600000
+        strictTarget: true

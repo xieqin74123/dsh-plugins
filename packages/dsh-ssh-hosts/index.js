@@ -27,6 +27,7 @@ import {
 } from './lib/ssh-config.js'
 import { runLocalCommand } from './lib/local-exec.js'
 import { runRemoteCommand } from './lib/ssh-exec.js'
+import { findBashSshHosts } from './lib/target-policy.js'
 
 /* ── Per-turn session settings snapshot ───────────────────────────────────
    A long run or a compaction must not lose these dock settings, so every
@@ -90,6 +91,8 @@ export const Config = z.object({
   maxOutputBytes: z.number().default(131_072),
   /** Register the human `/ssh` list/switch command. */
   enableCommands: z.boolean().default(true),
+  /** Reject remote commands that leave the active SSH execution target. */
+  strictTarget: z.boolean().default(true),
 })
 
 /** Stable prefix for per-host human commands. */
@@ -186,10 +189,10 @@ function renderExecResult(value) {
 /** One-line execution target for the per-turn settings snapshot. */
 function settingsTargetText(target) {
   if (target.kind === 'host') {
-    return `SSH host \`${target.host.alias}\` (${formatHostAddress(target.host)}). Run target-environment commands with \`ssh_exec\` host \`${target.host.alias}\`; local tools do not see the remote filesystem.`
+    return `SSH host \`${target.host.alias}\` (${formatHostAddress(target.host)}). This target is binding: run target commands with \`ssh_exec\` (host defaults to \`${target.host.alias}\`); do not reach another host through bash ssh, scp, rsync, or scripts. Ask the user to switch the target bar first.`
   }
   if (target.kind === 'unknown') {
-    return `Unresolved selection \`${target.name}\`. Fall back to localhost for now and ask the user to pick a host in the target bar.`
+    return `Unresolved selection \`${target.name}\`. Do not run remote commands; ask the user to pick a valid host in the target bar.`
   }
   return 'localhost (this machine). Use the local tools; call `ssh_exec` only when the user explicitly names a remote host.'
 }
@@ -204,6 +207,7 @@ export function apply(ctx, config = {}) {
     maxTimeoutMs: positiveInteger(config.maxTimeoutMs, 600_000, 1_000, 86_400_000),
     maxOutputBytes: positiveInteger(config.maxOutputBytes, 131_072, 1_024, 16 * 1024 * 1024),
     enableCommands: config.enableCommands !== false,
+    strictTarget: config.strictTarget !== false,
   }
   if (settings.maxTimeoutMs < settings.defaultTimeoutMs) {
     settings.maxTimeoutMs = settings.defaultTimeoutMs
@@ -542,7 +546,7 @@ export function apply(ctx, config = {}) {
     name: 'ssh_exec',
     description: [
       'Run a shell command on a remote host defined in the user\'s ~/.ssh/config, through the system OpenSSH client.',
-      'The current execution target is stated in the Execution target section; prefer that host unless the user explicitly asks for another one.',
+      'While the execution target is an SSH host, that target is binding: omit host to use it, and a different host is rejected until the user switches the target bar. When the target is localhost, pass the alias the user explicitly named.',
       'Pass the exact alias returned by ssh_hosts. Execution is non-interactive (BatchMode): the host must already trust this machine\'s key, and an unknown host key fails instead of prompting.',
       'stdout and stderr are returned with the exit code; a non-zero exit is a normal result to interpret, not a tool failure.',
       'Set workdir to enter a remote directory first; leading ~ and ~/ are expanded on the remote side. Commands run in a fresh remote shell, so use workdir instead of relying on a previous cd.',
@@ -551,8 +555,7 @@ export function apply(ctx, config = {}) {
     parameters: {
       host: {
         type: 'string',
-        required: true,
-        description: 'Exact SSH host alias from ssh_hosts, for example "gpu_6000pro".',
+        description: 'Exact SSH host alias from ssh_hosts, for example "gpu_6000pro". Omit it to use the active SSH execution target; while an SSH target is active it must match that host.',
       },
       command: {
         type: 'string',
@@ -592,8 +595,29 @@ export function apply(ctx, config = {}) {
     },
     async execute(args, exec) {
       await refreshChain
-      const requested = String(args.host ?? '').trim().replace(/^@/, '')
-      const host = state.hosts.find((candidate) => candidate.alias === requested)
+      const activeTarget = targetForState(readTargetState(exec.agent?.session))
+      let requested = String(args.host ?? '').trim().replace(/^@/, '')
+      if (settings.strictTarget && activeTarget.kind === 'unknown') {
+        throw new Error(
+          `The current execution target "${activeTarget.name}" is not in ${settings.configPath}. Ask the user to choose a valid target in the target bar before running remote commands.`,
+        )
+      }
+      if (requested.length === 0) {
+        if (activeTarget.kind === 'host') {
+          requested = activeTarget.name
+        } else {
+          throw new Error('ssh_exec requires a host when the current execution target is not an SSH host')
+        }
+      }
+      if (settings.strictTarget && activeTarget.kind === 'host') {
+        const requestedAlias = findHost(requested)?.alias ?? requested
+        if (requestedAlias !== activeTarget.name) {
+          throw new Error(
+            `The current execution target is "${activeTarget.name}"; ssh_exec is locked to that host and will not run on "${requested}". Ask the user to switch the target bar (or run /ssh ${requested}) first.`,
+          )
+        }
+      }
+      const host = findHost(requested)
       if (host === undefined) {
         const available = state.hosts.map((candidate) => candidate.alias).join(', ')
         throw new Error(`unknown SSH host "${requested}". Available hosts: ${available || '(none — check ~/.ssh/config)'}`)
@@ -631,11 +655,35 @@ export function apply(ctx, config = {}) {
     },
     presentCall: (args) => ({
       card: 'generic',
-      title: `ssh_exec ${args.host}`,
+      title: args.host === undefined || args.host === '' ? 'ssh_exec (current target)' : `ssh_exec ${args.host}`,
       kind: 'execute',
       rawInput: args.command,
     }),
   }))
+
+  // The target bar is binding, not just a hint. The ssh_exec tool enforces the
+  // lock itself; raw `ssh` calls through the bash tool are rejected here too.
+  // The system prompt asks the model not to hide later ssh calls in scripts.
+  ctx.on('tools/pre-execute', async (exec, next) => {
+    if (!settings.strictTarget || exec.name !== 'bash') return next()
+    const session = exec.agent?.session
+    if (session === undefined) return next()
+    if (!state.loaded) await refreshChain
+    const target = targetForState(readTargetState(session))
+    if (target.kind !== 'host') return next()
+    const args = exec.arguments
+    const command = args !== null && typeof args === 'object' && typeof args.command === 'string'
+      ? args.command
+      : undefined
+    if (command === undefined) return next()
+    const foreign = findBashSshHosts(command)
+      .find((alias) => (findHost(alias)?.alias ?? alias) !== target.name)
+    if (foreign === undefined) return next()
+    return {
+      kind: 'deny',
+      reason: `The current execution target is "${target.name}". Refusing a bash command that invokes ssh for "${foreign}". Use ssh_exec for "${target.name}", or ask the user to switch the target bar (or run /ssh ${foreign}) before reaching that host.`,
+    }
+  })
 
   ctx.systemPrompt.section({
     name: 'ssh:target',
@@ -643,19 +691,28 @@ export function apply(ctx, config = {}) {
     interpolate: false,
     text: (promptContext) => {
       const agent = promptContext?.agent
+      const lines = ['## Execution target', '']
+      if (!state.loaded) {
+        lines.push(
+          'The SSH host catalog is still loading.',
+          'Call `ssh_hosts` to load the current host list before running remote commands.',
+        )
+        return lines.join('\n')
+      }
       const projected = agent === undefined ? undefined : readTargetState(agent.session)
       const target = targetForState(projected)
-      const lines = ['## Execution target', '']
       if (target.kind === 'host') {
         lines.push(
           `Current target: **SSH host ${target.host.alias}** — ${formatHostAddress(target.host)}.`,
-          `Use \`ssh_exec\` with host \`${target.host.alias}\` for commands about the target environment.`,
+          `This target is binding. Use \`ssh_exec\` (host \`${target.host.alias}\`; it may be omitted) for commands about the target environment.`,
+          'Do not use bash `ssh`, `scp`, `rsync`, or script files to reach a different host while this target is active.',
           'Local tools still operate on this machine; they do not see the remote filesystem.',
+          'If the user asks for a different host, ask them to switch the target bar (or run `/ssh <host>`) first.',
         )
       } else if (target.kind === 'unknown') {
         lines.push(
           `Current target: unresolved selection \`${target.name}\`.`,
-          'Fall back to localhost for the next step and ask the user to pick a valid host in the target bar.',
+          'Do not run remote commands; ask the user to pick a valid host in the target bar.',
         )
       } else {
         lines.push(
@@ -803,6 +860,7 @@ export function apply(ctx, config = {}) {
     const decision = await next()
     if (decision.kind === 'reject' || !hasUserMessage(messages)) return decision
     try {
+      await refreshChain
       const target = targetForState(readTargetState(agent.session))
       return {
         ...decision,

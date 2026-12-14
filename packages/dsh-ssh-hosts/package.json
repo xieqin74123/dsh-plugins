@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-ssh-hosts",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Pick SSH hosts from ~/.ssh/config in the DSH Web UI and let the Agent run remote commands through OpenSSH.",
   "author": "Qin Xie",
   "license": "MIT",
@@ -62,5 +62,8 @@
   },
   "bugs": {
     "url": "https://github.com/xieqin74123/dsh-plugins/issues"
+  },
+  "scripts": {
+    "test": "node --test test/target-policy.test.mjs"
   }
 }

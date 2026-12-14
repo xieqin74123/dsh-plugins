@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Repository check: every package is a complete DSH bundle, every JavaScript
- * file parses, and the notification harness passes. No dependencies needed.
+ * file parses, and the plugin test harnesses pass. No dependencies needed.
  *
  * Run from the repository root:
  *   node scripts/check.mjs
@@ -75,6 +75,16 @@ try {
   else fail(`session-notify harness did not report success: ${output.trim()}`)
 } catch (error) {
   fail(`session-notify harness failed\n${String(error.stdout ?? '')}${String(error.stderr ?? '')}`)
+}
+
+try {
+  execFileSync(process.execPath, ['--test', join(packagesDir, 'dsh-ssh-hosts/test/target-policy.test.mjs')], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+  })
+  ok('ssh-hosts target policy tests')
+} catch (error) {
+  fail(`ssh-hosts target policy tests failed\n${String(error.stdout ?? '')}${String(error.stderr ?? '')}`)
 }
 
 if (failures.length > 0) {
