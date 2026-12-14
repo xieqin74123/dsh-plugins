@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-gpu-access",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One switch that lets CUDA work reach the NVIDIA device nodes inside the DSH bash sandbox, so GPU commands never need a per-command sandbox-escalation approval.",
   "author": "Qin Xie",
   "license": "MIT",
@@ -22,13 +22,13 @@
     "LICENSE"
   ],
   "engines": {
-    "dsh": "^0.2.1-rc.2"
+    "dsh": "^0.3.0-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-sandbox": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-session-projection": "^0.2.2-rc.1",
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-sandbox": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-projection": "^0.3.0-rc.2",
     "@deepseek-ai/schemastery": "^3.19.0",
     "zod": "^4.4.3"
   },

@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-queue-plan",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Detect the queue system on the current DSH execution target (Slurm, OpenPBS/PBS Pro/Torque, SGE, LSF, HTCondor) and guide job submission with validated nodes, CPUs, memory, GPUs, walltime and array settings.",
   "author": "Qin Xie",
   "license": "MIT",
@@ -23,13 +23,13 @@
     "LICENSE"
   ],
   "engines": {
-    "dsh": "^0.2.2-rc.1"
+    "dsh": "^0.3.0-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-session-projection": "^0.2.2-rc.1",
-    "@deepseek-ai/dsh-tools": "^0.2.2-rc.1",
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-projection": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2",
     "@deepseek-ai/schemastery": "^3.19.0",
     "zod": "^4.4.3"
   },

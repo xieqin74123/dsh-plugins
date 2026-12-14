@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-ssh-hosts",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Pick SSH hosts from ~/.ssh/config in the DSH Web UI and let the Agent run remote commands through OpenSSH.",
   "author": "Qin Xie",
   "license": "MIT",
@@ -23,13 +23,13 @@
     "LICENSE"
   ],
   "engines": {
-    "dsh": "^0.2.1-rc.2"
+    "dsh": "^0.3.0-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.0.5",
-    "@deepseek-ai/dsh-llm": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-session-projection": "^0.2.1-rc.2",
-    "@deepseek-ai/dsh-tools": "^0.2.1-rc.2",
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-projection": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-tools": "^0.3.0-rc.2",
     "@deepseek-ai/schemastery": "^3.18.5",
     "zod": "^4.4.3"
   },

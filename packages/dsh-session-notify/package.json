@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-session-notify",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Per-session desktop notifications for DeepSeek Harness: alert when a turn finishes or the Agent asks for an answer, with a one-icon on/off switch in the composer.",
   "author": "Qin Xie",
   "license": "MIT",
@@ -18,10 +18,10 @@
     "LICENSE"
   ],
   "engines": {
-    "dsh": "^0.2.2-rc.1"
+    "dsh": "^0.3.0-rc.2"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0"
+    "@deepseek-ai/cordis": "~4.2.0"
   },
   "dsh": {
     "bundle": {
@@ -35,7 +35,8 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-session"
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-session-status"
       ]
     }
   },

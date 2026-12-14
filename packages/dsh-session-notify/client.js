@@ -541,7 +541,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    const inject = ['slots', 'locale', 'sessions', 'uiSession']
+    const inject = ['slots', 'locale', 'sessions', 'uiSession', 'uiSession.sessionStatus']
 
     /**
      * Client plugin body: dictionaries, styles, the Session status watcher,

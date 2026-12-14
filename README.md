@@ -67,7 +67,7 @@ git clone https://github.com/xieqin74123/dsh-plugins.git
 
 ### 兼容性
 
-- 在 DSH `0.2.2-rc.1`（Web profile）上开发与验证；每个包的 `engines.dsh`
+- 在 DSH `0.3.0-rc.2`（Web profile）上开发与验证；每个包的 `engines.dsh`
   与 `@deepseek-ai/*` peer 范围见其 `package.json`。
 - 只支持 Web/Electron 桌面端；headless/CLI 没有对应的 UI，插件会安全退化。
 
