@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { findBashSshHosts, sshDestinationHost } from '../lib/target-policy.js'
+import {
+  findBashSshHosts,
+  findForeignBashSshHosts,
+  splitSelectionArgs,
+  sshDestinationHost,
+} from '../lib/target-policy.js'
 
 test('finds direct ssh invocations in command position', () => {
   assert.deepEqual(findBashSshHosts('ssh -o BatchMode=yes ly-pc hostname'), ['ly-pc'])
@@ -41,4 +46,25 @@ test('destination parsing normalizes the host portion', () => {
   assert.equal(sshDestinationHost('$HOST'), undefined)
   assert.equal(sshDestinationHost('*'), undefined)
   assert.equal(sshDestinationHost('-o'), undefined)
+})
+
+test('splits multi-target selection arguments', () => {
+  assert.deepEqual(splitSelectionArgs('ly-pc spark'), ['ly-pc', 'spark'])
+  assert.deepEqual(splitSelectionArgs('ly-pc,spark'), ['ly-pc', 'spark'])
+  assert.deepEqual(splitSelectionArgs('  ly-pc   spark  '), ['ly-pc', 'spark'])
+  assert.deepEqual(splitSelectionArgs(''), [])
+  assert.deepEqual(splitSelectionArgs(undefined), [])
+})
+
+test('finds the first bash ssh destination outside the selection', () => {
+  assert.equal(findForeignBashSshHosts('ssh ly-pc uptime', ['spark']), 'ly-pc')
+  assert.equal(findForeignBashSshHosts('ssh -J jump-host spark uptime', ['spark']), undefined)
+  assert.equal(findForeignBashSshHosts('ssh a; ssh b', ['a']), 'b')
+  assert.equal(findForeignBashSshHosts('ssh a; ssh b', ['a', 'b']), undefined)
+  assert.equal(findForeignBashSshHosts('echo hi', []), undefined)
+  assert.equal(
+    findForeignBashSshHosts('ssh old-slug', ['real'], (alias) => (alias === 'old-slug' ? 'real' : alias)),
+    undefined,
+  )
+  assert.equal(findForeignBashSshHosts('ssh old-slug', ['other'], (alias) => (alias === 'old-slug' ? 'real' : alias)), 'old-slug')
 })

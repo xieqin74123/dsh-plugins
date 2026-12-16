@@ -238,3 +238,31 @@ export function findBashSshHosts(command) {
 
   return hosts
 }
+
+/**
+ * Split the argument text of a `/ssh` selection command into target tokens.
+ * Whitespace and commas both separate tokens; an empty result means localhost.
+ *
+ * @param {string} args
+ * @returns {string[]}
+ */
+export function splitSelectionArgs(args) {
+  return String(args ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .filter((token) => token.length > 0)
+}
+
+/**
+ * Find the first SSH destination in a bash command that the current selection
+ * does not allow. `canonicalize` maps historical aliases to catalog aliases.
+ *
+ * @param {string} command
+ * @param {Iterable<string>} allowedHosts
+ * @param {(alias: string) => string} [canonicalize]
+ * @returns {string | undefined}
+ */
+export function findForeignBashSshHosts(command, allowedHosts, canonicalize = (alias) => alias) {
+  const allowed = new Set(allowedHosts)
+  return findBashSshHosts(command).find((alias) => !allowed.has(canonicalize(alias)))
+}

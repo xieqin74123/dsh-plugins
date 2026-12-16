@@ -14,7 +14,7 @@ window.__ModuleLoader__.load({
       'bar.label': '执行目标',
       'bar.choose': '选择执行目标',
       'bar.localhost': 'localhost',
-      'bar.localDetail': '本机 · 不通过 SSH',
+      'bar.localDetail': '本机 · 始终可访问',
       'bar.current': '当前',
       'bar.refresh': '刷新主机列表',
       'bar.loading': '读取主机…',
@@ -22,11 +22,18 @@ window.__ModuleLoader__.load({
       'bar.unknown': '未知目标：{target}',
       'bar.switching': '切换中…',
       'bar.failed': '切换失败：{error}',
-      'bar.hint': 'Agent 将在该目标上执行命令',
+      'bar.hint': '可多选；只有打钩的主机可访问，primary 是默认目标',
+      'bar.apply': '应用',
+      'bar.applying': '应用中…',
+      'bar.primary': 'PRIMARY',
+      'bar.primaryTitle': '主目标（primary）',
+      'bar.setPrimary': '设为主机',
+      'bar.setPrimaryAria': '将 {target} 设为主机',
+      'bar.primaryDetail': '主目标：{target}',
       'bar.noHosts': '~/.ssh/config 中没有主机',
       'bar.hostSection': 'SSH 主机',
       'bar.unknownSection': '未识别的选择',
-      'bar.aria': '当前执行目标：{target}。点击选择 localhost 或其他 SSH 主机',
+      'bar.aria': '当前执行目标：{target}。点击多选 localhost 或 SSH 主机',
       'bar.targetValue': '{target}',
       'bar.close': '关闭',
     }
@@ -35,7 +42,7 @@ window.__ModuleLoader__.load({
       'bar.label': 'Target',
       'bar.choose': 'Choose execution target',
       'bar.localhost': 'localhost',
-      'bar.localDetail': 'This machine · no SSH',
+      'bar.localDetail': 'This machine · always available',
       'bar.current': 'Current',
       'bar.refresh': 'Refresh hosts',
       'bar.loading': 'Loading hosts…',
@@ -43,11 +50,18 @@ window.__ModuleLoader__.load({
       'bar.unknown': 'Unknown target: {target}',
       'bar.switching': 'Switching…',
       'bar.failed': 'Could not switch: {error}',
-      'bar.hint': 'The Agent runs commands on this target',
+      'bar.hint': 'Multi-select; only checked hosts are reachable, and the primary is the default target',
+      'bar.apply': 'Apply',
+      'bar.applying': 'Applying…',
+      'bar.primary': 'PRIMARY',
+      'bar.primaryTitle': 'Primary host',
+      'bar.setPrimary': 'Make primary',
+      'bar.setPrimaryAria': 'Make {target} the primary host',
+      'bar.primaryDetail': 'Primary: {target}',
       'bar.noHosts': 'No hosts in ~/.ssh/config',
       'bar.hostSection': 'SSH hosts',
       'bar.unknownSection': 'Unresolved selection',
-      'bar.aria': 'Current execution target: {target}. Click to choose localhost or another SSH host',
+      'bar.aria': 'Current execution targets: {target}. Click to multi-select localhost or SSH hosts',
       'bar.targetValue': '{target}',
       'bar.close': 'Close',
     }
@@ -70,18 +84,31 @@ window.__ModuleLoader__.load({
 .dsh-ssh-target-iconButton:hover,.dsh-ssh-target-iconButton:focus-visible{background:var(--dsw-alias-fill-l1);color:var(--dsw-alias-label-primary)}
 .dsh-ssh-target-body{flex:1;min-height:0;overflow-y:auto;padding:4px}
 .dsh-ssh-target-section{padding:4px 8px 3px;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:15px;letter-spacing:.02em;text-transform:uppercase}
-.dsh-ssh-target-row{box-sizing:border-box;display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:5px 8px;border:0;border-radius:var(--dsw-radius-md);background:0 0;color:inherit;text-align:left;cursor:pointer;font:inherit}
-.dsh-ssh-target-row:hover,.dsh-ssh-target-row:focus-visible{background:var(--dsw-alias-fill-l1)}
-.dsh-ssh-target-row[aria-current=true]{background:var(--dsw-alias-fill-l2)}
+.dsh-ssh-target-row{box-sizing:border-box;display:flex;align-items:center;gap:2px;width:100%;min-height:34px;padding:0;border-radius:var(--dsw-radius-md);color:inherit}
+.dsh-ssh-target-rowStatic{gap:9px;padding:5px 8px}
+.dsh-ssh-target-rowStatic[aria-current=true]{background:var(--dsw-alias-fill-l2)}
+.dsh-ssh-target-rowToggle{box-sizing:border-box;display:flex;align-items:center;gap:9px;flex:1;min-width:0;min-height:34px;padding:5px 8px;border:0;border-radius:var(--dsw-radius-md);background:0 0;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.dsh-ssh-target-rowToggle:hover,.dsh-ssh-target-rowToggle:focus-visible{background:var(--dsw-alias-fill-l1)}
+.dsh-ssh-target-rowToggle[aria-checked=true]{background:var(--dsw-alias-fill-l2)}
+.dsh-ssh-target-rowToggle:disabled{opacity:.55;cursor:default}
 .dsh-ssh-target-rowIcon{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;color:var(--dsw-alias-label-tertiary)}
 .dsh-ssh-target-rowMain{display:flex;flex-direction:column;min-width:0;flex:1;gap:1px}
 .dsh-ssh-target-rowLabel{font-family:var(--dsw-font-mono);font-size:12px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-ssh-target-rowDetail{font-family:var(--dsw-font-mono);font-size:10px;line-height:15px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsh-ssh-target-badge{flex:none;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary-bluish);padding:0 5px;font-size:10px;line-height:16px}
 .dsh-ssh-target-pending{flex:none;color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:16px}
+.dsh-ssh-target-check{flex:none;display:inline-flex;align-items:center;justify-content:center;width:16px;color:var(--dsw-alias-label-primary-bluish)}
+.dsh-ssh-target-primary{flex:none;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary-bluish);padding:0 5px;margin-right:6px;font-size:10px;line-height:16px;letter-spacing:.02em;white-space:nowrap}
+.dsh-ssh-target-makePrimary{flex:none;display:inline-flex;align-items:center;justify-content:center;height:24px;margin-right:4px;padding:0 6px;border:0;border-radius:var(--dsw-radius-sm);background:0 0;color:var(--dsw-alias-label-tertiary);font:inherit;font-size:10px;line-height:16px;white-space:nowrap;cursor:pointer}
+.dsh-ssh-target-makePrimary:hover,.dsh-ssh-target-makePrimary:focus-visible{background:var(--dsw-alias-fill-l1);color:var(--dsw-alias-label-primary)}
+.dsh-ssh-target-makePrimary:disabled{opacity:.5;cursor:default}
 .dsh-ssh-target-state{padding:14px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;text-align:center}
 .dsh-ssh-target-stateError{color:var(--dsw-alias-state-error-primary)}
-.dsh-ssh-target-foot{padding:7px 12px 9px;border-top:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:15px;flex:none}
+.dsh-ssh-target-foot{display:flex;align-items:center;gap:8px;padding:7px 12px 9px;border-top:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:15px;flex:none}
+.dsh-ssh-target-footText{flex:1;min-width:0}
+.dsh-ssh-target-apply{flex:none;border:0;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-state-business-tertiary);color:var(--dsw-alias-label-primary-bluish);padding:3px 9px;font:inherit;font-size:11px;line-height:16px;cursor:pointer}
+.dsh-ssh-target-apply:hover:not(:disabled),.dsh-ssh-target-apply:focus-visible{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dsh-ssh-target-apply:disabled{opacity:.5;cursor:default}
 /* Composer dock row — identical in all four local dock plugins, so the row
    survives whichever subset stays enabled. The dock outlets use
    display:contents, so these bars lay out as flex children of the composer
@@ -164,6 +191,11 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
         .slice(0, 48)
     }
 
+    function sameSelection(left, right) {
+      if (left.length !== right.length) return false
+      return left.every((key, index) => key === right[index])
+    }
+
     /**
      * Read the host rows out of the `/ssh` listing result. The projection is the
      * primary source, but a listing carries the same rows immediately, which
@@ -189,6 +221,7 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
       const [switchError, setSwitchError] = React.useState(undefined)
       const [position, setPosition] = React.useState(undefined)
       const [listedHosts, setListedHosts] = React.useState(undefined)
+      const [draft, setDraft] = React.useState(null)
       const triggerRef = React.useRef(null)
       const menuRef = React.useRef(null)
 
@@ -196,37 +229,57 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
       const hosts = (listedHosts ?? projectedHosts).filter((host) => typeof host?.alias === 'string')
       const loading = projection === undefined
 
-      const target = projection === undefined
-        ? undefined
-        : typeof projection.target === 'string' && projection.target.length > 0
+      const targets = (() => {
+        if (projection === undefined) return []
+        if (Array.isArray(projection.targets) && projection.targets.length > 0) {
+          return projection.targets
+            .filter((target) => target !== null && typeof target === 'object' && typeof target.name === 'string')
+            .map((target) => ({
+              kind: target.kind === 'host' || target.kind === 'unknown' ? target.kind : 'localhost',
+              name: target.name,
+              address: typeof target.address === 'string' ? target.address : undefined,
+            }))
+        }
+        // Fallback for a projection produced before multi-select was added.
+        const label = typeof projection.target === 'string' && projection.target.length > 0
           ? projection.target
           : 'localhost'
-      const kind = projection === undefined ? undefined : projection.kind
-      const historicalSlug = typeof target === 'string' && target.startsWith(HOST_COMMAND_PREFIX)
-        ? target.slice(HOST_COMMAND_PREFIX.length)
-        : undefined
-      const host = target === undefined || kind === 'localhost'
-        ? undefined
-        : (hosts.find((candidate) => candidate.alias === target)
-          ?? (historicalSlug === undefined
+        if (projection.kind === 'host') {
+          const matched = hosts.find((candidate) => candidate.alias === label)
+          return [{ kind: 'host', name: matched?.alias ?? label, address: matched?.address }]
+        }
+        if (projection.kind === 'unknown') {
+          const historicalSlug = label.startsWith(HOST_COMMAND_PREFIX)
+            ? label.slice(HOST_COMMAND_PREFIX.length)
+            : undefined
+          const matched = historicalSlug === undefined
             ? undefined
-            : hosts.find((candidate) => slugifyAlias(candidate.alias) === historicalSlug)))
-      // The host catalog can finish loading after the projection's first read;
-      // resolve an unknown label against the fresh catalog before showing it.
-      const effectiveKind = host !== undefined ? 'host' : kind
+            : hosts.find((candidate) => slugifyAlias(candidate.alias) === historicalSlug)
+          if (matched !== undefined) return [{ kind: 'host', name: matched.alias, address: matched.address }]
+          return [{ kind: 'unknown', name: label }]
+        }
+        return [{ kind: 'localhost', name: 'localhost' }]
+      })()
 
-      const targetLabel = target === undefined
+      const hostTargets = targets.filter((target) => target.kind === 'host')
+      const unknownTargets = targets.filter((target) => target.kind === 'unknown')
+      const currentKeys = hostTargets.map((target) => target.name)
+      const draftKeys = draft ?? currentKeys
+
+      const targetLabel = projection === undefined
         ? '…'
-        : effectiveKind === 'host'
-          ? (host?.alias ?? target)
-          : effectiveKind === 'unknown'
-            ? t('bar.unknown', { target })
+        : hostTargets.length > 0
+          ? hostTargets.map((target) => target.name).join(', ')
+          : unknownTargets.length > 0
+            ? unknownTargets.map((target) => t('bar.unknown', { target: target.name })).join(', ')
             : t('bar.localhost')
-      const targetDetail = effectiveKind === 'host' && host !== undefined
-        ? host.address
-        : effectiveKind === 'localhost'
-          ? t('bar.localDetail')
-          : undefined
+      const targetDetail = projection === undefined
+        ? undefined
+        : hostTargets.length === 0
+          ? (unknownTargets.length > 0 ? undefined : t('bar.localDetail'))
+          : hostTargets.length > 1
+            ? t('bar.primaryDetail', { target: hostTargets[0].name })
+            : (hostTargets[0].address ?? hosts.find((candidate) => candidate.alias === hostTargets[0].name)?.address)
 
       const place = React.useCallback(() => {
         const trigger = triggerRef.current
@@ -261,10 +314,12 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
           if (triggerRef.current?.contains(node)) return
           if (menuRef.current?.contains(node)) return
           setOpen(false)
+          setDraft(null)
         }
         const onKeyDown = (event) => {
           if (event.key !== 'Escape') return
           setOpen(false)
+          setDraft(null)
           triggerRef.current?.focus()
         }
         document.addEventListener('pointerdown', onPointerDown, true)
@@ -279,17 +334,35 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
         if (open) menuRef.current?.focus()
       }, [open])
 
-      // A table parsed from the most recent explicit refresh is more current than
-      // a cached projection that never republished (for example after a plugin
-      // reload), so it stays authoritative until the next refresh.
+      const toggleDraft = (key) => {
+        if (pending !== undefined) return
+        setSwitchError(undefined)
+        const selected = draftKeys.includes(key)
+        setDraft(selected
+          ? draftKeys.filter((entry) => entry !== key)
+          : [...draftKeys, key])
+      }
 
-      const choose = async (line, label) => {
+      const setPrimary = (key) => {
+        if (pending !== undefined) return
+        if (!draftKeys.includes(key)) return
+        setSwitchError(undefined)
+        setDraft([key, ...draftKeys.filter((entry) => entry !== key)])
+      }
+
+      const canApply = pending === undefined
+        && !sameSelection(draftKeys, currentKeys)
+
+      const applySelection = async () => {
         if (pending !== undefined) return
         if (!commands) {
           setSwitchError('commands are unavailable')
           return
         }
-        setPending(label)
+        // The first selected host is the primary host; send draft order as-is.
+        const ordered = [...draftKeys]
+        const line = ordered.length === 0 ? '/ssh localhost' : `/ssh ${ordered.join(' ')}`
+        setPending(ordered.length === 0 ? 'localhost' : ordered.join(', '))
         setSwitchError(undefined)
         try {
           const result = await commands.execute(sessionId, line, [])
@@ -299,7 +372,7 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
           }
           const execution = result.value
           if (execution === undefined) {
-            setSwitchError(`${line} is no longer available`)
+            setSwitchError('/ssh is no longer available')
             return
           }
           if (execution.result.kind === 'error') {
@@ -307,6 +380,7 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
             return
           }
           setOpen(false)
+          setDraft(null)
         } catch (caught) {
           setSwitchError(remoteErrorText(caught, 'unknown error'))
         } finally {
@@ -352,8 +426,10 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
         'aria-label': t('bar.aria', { target: targetLabel }),
         title: t('bar.choose'),
         onClick: () => {
-          setOpen((current) => !current)
+          const next = !open
+          setOpen(next)
           setSwitchError(undefined)
+          setDraft(next ? [...currentKeys] : null)
         },
       }, [
         h(TerminalIcon, { key: 'icon' }),
@@ -366,39 +442,39 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
       ])
 
       const rows = []
-      rows.push(h('button', {
+      rows.push(h('div', {
         key: LOCAL_ROW_KEY,
-        type: 'button',
-        className: 'dsh-ssh-target-row',
-        'aria-current': effectiveKind === 'localhost',
-        onClick: () => { void choose('/ssh localhost', 'localhost') },
+        className: 'dsh-ssh-target-row dsh-ssh-target-rowStatic',
+        role: 'menuitemcheckbox',
+        'aria-checked': true,
+        'aria-disabled': true,
       }, [
         h('span', { key: 'icon', className: 'dsh-ssh-target-rowIcon' }, h(HomeIcon)),
         h('span', { key: 'main', className: 'dsh-ssh-target-rowMain' }, [
           h('span', { key: 'label', className: 'dsh-ssh-target-rowLabel' }, t('bar.localhost')),
           h('span', { key: 'detail', className: 'dsh-ssh-target-rowDetail' }, t('bar.localDetail')),
         ]),
-        pending === 'localhost' ? h('span', { key: 'pending', className: 'dsh-ssh-target-pending' }, t('bar.switching'))
-          : effectiveKind === 'localhost' ? h('span', { key: 'badge', className: 'dsh-ssh-target-badge' }, t('bar.current'))
-            : null,
+        h('span', { key: 'check', className: 'dsh-ssh-target-check' }, h(CheckIcon)),
       ]))
 
-      if (effectiveKind === 'unknown' && target !== undefined) {
+      if (unknownTargets.length > 0) {
         rows.push(h('div', {
           key: 'unknown',
           className: 'dsh-ssh-target-section',
         }, t('bar.unknownSection')))
-        rows.push(h('div', {
-          key: 'unknown-row',
-          className: 'dsh-ssh-target-row',
-          'aria-current': true,
-        }, [
-          h('span', { key: 'icon', className: 'dsh-ssh-target-rowIcon' }, h(ServerIcon)),
-          h('span', { key: 'main', className: 'dsh-ssh-target-rowMain' }, [
-            h('span', { key: 'label', className: 'dsh-ssh-target-rowLabel' }, target),
-            h('span', { key: 'detail', className: 'dsh-ssh-target-rowDetail' }, t('bar.unknown', { target })),
-          ]),
-        ]))
+        for (const target of unknownTargets) {
+          rows.push(h('div', {
+            key: `unknown:${target.name}`,
+            className: 'dsh-ssh-target-row dsh-ssh-target-rowStatic',
+            'aria-current': true,
+          }, [
+            h('span', { key: 'icon', className: 'dsh-ssh-target-rowIcon' }, h(ServerIcon)),
+            h('span', { key: 'main', className: 'dsh-ssh-target-rowMain' }, [
+              h('span', { key: 'label', className: 'dsh-ssh-target-rowLabel' }, target.name),
+              h('span', { key: 'detail', className: 'dsh-ssh-target-rowDetail' }, t('bar.unknown', { target: target.name })),
+            ]),
+          ]))
+        }
       }
 
       rows.push(h('div', { key: 'host-section', className: 'dsh-ssh-target-section' }, t('bar.hostSection')))
@@ -408,21 +484,46 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
         rows.push(h('div', { key: 'empty', className: 'dsh-ssh-target-state' }, t('bar.noHosts')))
       } else {
         for (const row of hosts) {
-          rows.push(h('button', {
+          const selected = draftKeys.includes(row.alias)
+          const isPrimary = draftKeys[0] === row.alias
+          rows.push(h('div', {
             key: row.alias,
-            type: 'button',
             className: 'dsh-ssh-target-row',
-            'aria-current': effectiveKind === 'host' && host?.alias === row.alias,
-            onClick: () => { void choose(`/ssh ${row.alias}`, row.alias) },
           }, [
-            h('span', { key: 'icon', className: 'dsh-ssh-target-rowIcon' }, h(ServerIcon)),
-            h('span', { key: 'main', className: 'dsh-ssh-target-rowMain' }, [
-              h('span', { key: 'label', className: 'dsh-ssh-target-rowLabel' }, row.alias),
-              h('span', { key: 'detail', className: 'dsh-ssh-target-rowDetail' }, row.address),
+            h('button', {
+              key: 'toggle',
+              type: 'button',
+              role: 'menuitemcheckbox',
+              className: 'dsh-ssh-target-rowToggle',
+              'aria-checked': selected,
+              disabled: pending !== undefined,
+              onClick: () => toggleDraft(row.alias),
+            }, [
+              h('span', { key: 'icon', className: 'dsh-ssh-target-rowIcon' }, h(ServerIcon)),
+              h('span', { key: 'main', className: 'dsh-ssh-target-rowMain' }, [
+                h('span', { key: 'label', className: 'dsh-ssh-target-rowLabel' }, row.alias),
+                h('span', { key: 'detail', className: 'dsh-ssh-target-rowDetail' }, row.address),
+              ]),
+              h('span', { key: 'check', className: 'dsh-ssh-target-check' }, selected ? h(CheckIcon) : null),
             ]),
-            pending === row.alias ? h('span', { key: 'pending', className: 'dsh-ssh-target-pending' }, t('bar.switching'))
-              : effectiveKind === 'host' && host?.alias === row.alias ? h('span', { key: 'badge', className: 'dsh-ssh-target-badge' }, t('bar.current'))
-                : null,
+            selected
+              ? isPrimary
+                ? h('span', {
+                  key: 'primary',
+                  className: 'dsh-ssh-target-primary',
+                  title: t('bar.primaryTitle'),
+                }, t('bar.primary'))
+                : h('button', {
+                  key: 'primary',
+                  type: 'button',
+                  role: 'menuitem',
+                  className: 'dsh-ssh-target-makePrimary',
+                  title: t('bar.setPrimary'),
+                  'aria-label': t('bar.setPrimaryAria', { target: row.alias }),
+                  disabled: pending !== undefined,
+                  onClick: () => setPrimary(row.alias),
+                }, t('bar.setPrimary'))
+              : null,
           ]))
         }
       }
@@ -458,7 +559,16 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
           className: 'dsh-ssh-target-state dsh-ssh-target-stateError',
           role: 'status',
         }, t('bar.failed', { error: switchError })),
-        h('div', { key: 'foot', className: 'dsh-ssh-target-foot' }, t('bar.hint')),
+        h('div', { key: 'foot', className: 'dsh-ssh-target-foot' }, [
+          h('span', { key: 'hint', className: 'dsh-ssh-target-footText' }, t('bar.hint')),
+          h('button', {
+            key: 'apply',
+            type: 'button',
+            className: 'dsh-ssh-target-apply',
+            disabled: !canApply,
+            onClick: () => { void applySelection() },
+          }, pending !== undefined ? t('bar.applying') : t('bar.apply')),
+        ]),
       ]), document.body) : null
 
       return h(React.Fragment, null,
