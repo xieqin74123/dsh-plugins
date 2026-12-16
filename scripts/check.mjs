@@ -12,7 +12,7 @@ import { join, relative } from 'node:path'
 
 const root = process.cwd()
 const packagesDir = join(root, 'packages')
-const required = ['package.json', 'index.js', 'client.js', 'cordis.patch.yml', 'README.md', 'LICENSE']
+const required = ['package.json', 'index.js', 'cordis.patch.yml', 'README.md', 'LICENSE']
 const failures = []
 
 const fail = (message) => {
@@ -51,7 +51,9 @@ for (const name of packages) {
   }
   if (manifest.name === undefined) fail(`${name}: package.json has no name`)
   if (manifest.dsh?.bundle?.patch === undefined) fail(`${name}: package.json has no dsh.bundle.patch`)
-  if (manifest.dsh?.client === undefined) fail(`${name}: package.json has no dsh.client`)
+  if (manifest.dsh?.client !== undefined && !existsSync(join(dir, 'client.js'))) {
+    fail(`${name}: package.json declares dsh.client but client.js is missing`)
+  }
   if (manifest.repository?.directory !== `packages/${name}`) fail(`${name}: repository.directory should be packages/${name}`)
   if (manifest.license !== 'MIT') fail(`${name}: license should be MIT`)
   if (!manifest.files?.includes('LICENSE')) fail(`${name}: files[] should include LICENSE`)

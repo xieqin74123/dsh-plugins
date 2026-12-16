@@ -1,0 +1,6 @@
+# Contribute a profile-wide system-prompt section that makes the model write
+# formulas in TeX, matching the math grammar already shipped by the Web chat
+# Markdown renderer (KaTeX).
+- insert:
+    - id: math-format
+      name: '@local/dsh-math-format'

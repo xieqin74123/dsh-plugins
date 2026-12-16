@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Math formatting",
+    "description": "Instruct the model to write formulas in TeX so the chat page renders subscripts, superscripts, fractions and Greek letters with KaTeX instead of showing raw underscores and carets."
+  }
+}

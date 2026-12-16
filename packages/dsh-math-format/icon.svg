@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Math formatting">
+  <defs>
+    <linearGradient id="mathFormatStroke" x1="10" y1="7" x2="27" y2="29" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 7.5H27L18.5 18L27 28.5H10" fill="none" stroke="url(#mathFormatStroke)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M28.5 11.5V15.5M28.5 20.5V24.5" fill="none" stroke="#7c3aed" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

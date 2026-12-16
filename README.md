@@ -12,9 +12,10 @@
 DeepSeek Harness（DSH）Web 的一组插件，按 **bundle** 方式安装：把插件的
 GitHub 地址粘贴到 **Plugins → 添加插件** 即可，不需要 npm 包，也不需要构建。
 
-English: six bundles for DeepSeek Harness Web — SSH execution target,
+English: seven bundles for DeepSeek Harness Web — SSH execution target,
 Python/Conda environment, CPU allocation, GPU sandbox access, batch-queue
-submission guidance, and per-session desktop notifications. Each bundle is
+submission guidance, per-session desktop notifications, and math formula
+formatting. Each bundle is
 installed from the Plugins page by pasting its GitHub URL (a pnpm
 Git-subdirectory spec); there is no build step.
 
@@ -22,12 +23,13 @@ Git-subdirectory spec); there is no build step.
 
 | 包 | 作用 | 依赖 |
 | --- | --- | --- |
-| [`@local/dsh-ssh-hosts`](packages/dsh-ssh-hosts/README.md) | 输入框上方的「执行目标」栏；`ssh_hosts` / `ssh_exec` 工具 | — |
+| [`@local/dsh-ssh-hosts`](packages/dsh-ssh-hosts/README.md) | 输入框上方的「执行目标」多选栏；`ssh_hosts` / `ssh_exec` 工具 | — |
 | [`@local/dsh-python-env`](packages/dsh-python-env/README.md) | Python/Conda 环境选择；`python_envs` / `python_exec` | 需要 `ssh-hosts` 提供的 `sshExecution` 服务 |
 | [`@local/dsh-cpu-alloc`](packages/dsh-cpu-alloc/README.md) | 物理 CPU 核心分配；`cpu_info` 工具与 `DSH_CPUS` 环境事实 | 可选依赖 `ssh-hosts` |
 | [`@local/dsh-gpu-access`](packages/dsh-gpu-access/README.md) | 沙箱内 GPU 设备访问开关（`/gpu`） | — |
 | [`@local/dsh-queue-plan`](packages/dsh-queue-plan/README.md) | 队列系统检测与提交参数指引；`queue_info` 工具与 `/queue` | 可选依赖 `ssh-hosts` |
 | [`@local/dsh-session-notify`](packages/dsh-session-notify/README.md) | 会话完成 / 等待回答的桌面通知 | — |
+| [`@local/dsh-math-format`](packages/dsh-math-format/README.md) | 提示模型用 TeX 输出数学公式（页面已内置 KaTeX 渲染） | — |
 
 ## 安装
 
@@ -42,6 +44,7 @@ https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-cpu-alloc
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-gpu-access
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-queue-plan
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-session-notify
+https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-math-format
 ```
 
 `#path:` 是 pnpm 的 Git 子目录语法，DSH 安装器会把整条 spec 交给 pnpm，因此

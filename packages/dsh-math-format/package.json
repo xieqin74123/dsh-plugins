@@ -1,0 +1,49 @@
+{
+  "name": "@local/dsh-math-format",
+  "version": "0.1.0",
+  "description": "Instruct the model to write mathematical formulas in TeX so the DSH Web chat renders subscripts, superscripts, fractions and Greek letters with KaTeX instead of showing raw pseudo-math.",
+  "author": "Qin Xie",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.2.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "math",
+    "latex",
+    "katex"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xieqin74123/dsh-plugins.git",
+    "directory": "packages/dsh-math-format"
+  },
+  "bugs": {
+    "url": "https://github.com/xieqin74123/dsh-plugins/issues"
+  }
+}
