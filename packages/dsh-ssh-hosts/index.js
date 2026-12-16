@@ -168,32 +168,35 @@ function selectionSummary(targets) {
   }).join(', ')
 }
 
-/** The primary host is the first selected SSH host; localhost is always available. */
-function primaryHostOf(targets) {
-  return targets.find((target) => target.kind === 'host')
+/** The primary host is the first entry of the selection; localhost otherwise. */
+function primaryTargetOf(targets) {
+  return targets[0] ?? { kind: 'localhost', name: 'localhost' }
 }
 
 function primaryHostLabel(targets) {
-  const primary = primaryHostOf(targets)
-  return primary === undefined ? '(none — localhost only)' : primary.name
+  return primaryTargetOf(targets).name
 }
 
 function settingsTargetText(targets, strict) {
   const hosts = targets.filter((target) => target.kind === 'host')
   const unresolved = targets.filter((target) => target.kind === 'unknown')
+  const primary = primaryTargetOf(targets)
   if (unresolved.length > 0) {
     return `Unresolved selection ${unresolved.map((target) => `\`${target.name}\``).join(', ')}. Do not run remote commands; ask the user to fix the target selection in the target bar. localhost remains available for local tools.`
   }
   if (hosts.length === 0) {
     return strict
-      ? 'localhost (this machine, always available). Use the local tools; no SSH host is selected, so do not call `ssh_exec` or bash `ssh` until the user selects one in the target bar.'
-      : 'localhost (this machine, always available). Use the local tools; call `ssh_exec` only when the user explicitly names a remote host.'
+      ? 'Primary host is localhost (this machine, always available). Use the local tools; no SSH host is selected, so do not call `ssh_exec` or bash `ssh` until the user selects one in the target bar.'
+      : 'Primary host is localhost (this machine, always available). Use the local tools; call `ssh_exec` only when the user explicitly names a remote host.'
   }
-  const primary = hosts[0]
   const selected = hosts.map((target) => `\`${target.name}\` (${formatHostAddress(target.host)})`).join(', ')
-  const primaryText = `Primary host is \`${primary.name}\` (${formatHostAddress(primary.host)}).`
+  const primaryText = primary.kind === 'localhost'
+    ? 'Primary host is localhost (this machine, always available).'
+    : `Primary host is \`${primary.name}\` (${formatHostAddress(primary.host)}).`
   const selectionText = `Selected SSH hosts: ${selected}; localhost remains available for local tools.`
-  const how = '`ssh_exec` without `host` runs on the primary host; pass `host` explicitly to target another selected host.'
+  const how = primary.kind === 'localhost'
+    ? '`ssh_exec` requires an explicit `host` for one of the selected SSH hosts; the primary target is localhost via the local tools.'
+    : '`ssh_exec` without `host` runs on the primary host; pass `host` explicitly to target another selected host.'
   if (!strict) {
     return `${primaryText} ${selectionText} Selected targets are not locked (strictTarget is off): ${how} Another configured alias from \`ssh_hosts\` is accepted only when the user explicitly names it. Do not reach other hosts through bash ssh, scp, rsync, or scripts.`
   }
@@ -202,7 +205,7 @@ function settingsTargetText(targets, strict) {
 
 function localhostContextText(strict) {
   const lines = [
-    'The user cleared the SSH host selection. localhost remains available (this machine, where DSH runs).',
+    'The user cleared the SSH host selection. Primary host: localhost (this machine, where DSH runs, always available).',
     'Use the local tools (bash, read, write, edit) for commands about the target environment.',
   ]
   lines.push(strict
@@ -220,24 +223,38 @@ function selectionContextText(targets, strict) {
     lines.push(`The current execution target selection contains unresolved entries: ${unresolved.map((target) => `"${target.name}"`).join(', ')}.`)
   }
   if (hosts.length > 0) {
-    const [primary, ...others] = hosts
+    const primary = primaryTargetOf(targets)
+    const others = primary.kind === 'host'
+      ? hosts.filter((target) => target.name !== primary.name)
+      : hosts
     const describe = (target) => {
       const proxy = target.host.proxyJump === undefined ? '' : `, proxied through ${target.host.proxyJump}`
       return `${target.name} (${formatHostAddress(target.host)}${proxy})`
     }
-    lines.push(
-      'The user switched the current execution target selection. localhost remains available for local tools (bash, read, write, edit).',
-      `Primary host: "${primary.name}" (${formatHostAddress(primary.host)}${primary.host.proxyJump === undefined ? '' : `, proxied through ${primary.host.proxyJump}`}).`,
-    )
-    if (others.length > 0) {
-      lines.push('Other selected SSH hosts:', ...others.map((target) => `- ${describe(target)}`))
+    lines.push('The user switched the current execution target selection. localhost remains available for local tools (bash, read, write, edit).')
+    if (primary.kind === 'localhost') {
+      lines.push(
+        'Primary host: localhost (this machine, always available).',
+        'Selected SSH hosts:',
+        ...hosts.map((target) => `- ${describe(target)}`),
+      )
+    } else {
+      const primaryProxy = primary.host.proxyJump === undefined ? '' : `, proxied through ${primary.host.proxyJump}`
+      lines.push(`Primary host: "${primary.name}" (${formatHostAddress(primary.host)}${primaryProxy}).`)
+      if (others.length > 0) {
+        lines.push('Other selected SSH hosts:', ...others.map((target) => `- ${describe(target)}`))
+      }
     }
     if (strict) {
-      lines.push(others.length === 0
-        ? `This is the only remote host the user authorized. \`ssh_exec\` without \`host\` uses the primary host "${primary.name}"; other hosts are rejected.`
-        : `\`ssh_exec\` without \`host\` uses the primary host "${primary.name}"; pass \`host\` explicitly for the other selected hosts. Unselected hosts are rejected.`)
+      lines.push(primary.kind === 'localhost'
+        ? '`ssh_exec` requires an explicit `host` for one of the selected SSH hosts; unselected hosts are rejected. Use the local tools for the primary localhost target.'
+        : others.length === 0
+          ? `This is the only remote host the user authorized. \`ssh_exec\` without \`host\` uses the primary host "${primary.name}"; other hosts are rejected.`
+          : `\`ssh_exec\` without \`host\` uses the primary host "${primary.name}"; pass \`host\` explicitly for the other selected hosts. Unselected hosts are rejected.`)
     } else {
-      lines.push(`\`ssh_exec\` without \`host\` uses the primary host "${primary.name}"; target locking is off, so another configured alias from \`ssh_hosts\` is accepted only when the user explicitly names it.`)
+      lines.push(primary.kind === 'localhost'
+        ? '`ssh_exec` requires an explicit `host`; target locking is off, so another configured alias from `ssh_hosts` is accepted only when the user explicitly names it.'
+        : `\`ssh_exec\` without \`host\` uses the primary host "${primary.name}"; target locking is off, so another configured alias from \`ssh_hosts\` is accepted only when the user explicitly names it.`)
     }
     lines.push('Commands are non-interactive (BatchMode): the host must already accept this machine\'s key and its host key must already be trusted.')
   } else {
@@ -345,13 +362,10 @@ export function apply(ctx, config = {}) {
 
   /**
    * Single target visible to plugins that still work with one execution target:
-   * the first selected SSH host, else localhost, else the first unresolved entry.
+   * the primary host (the first selected entry) or localhost.
    */
   function primaryTarget(targets) {
-    return targets.find((target) => target.kind === 'host')
-      ?? targets.find((target) => target.kind === 'localhost')
-      ?? targets[0]
-      ?? { kind: 'localhost', name: 'localhost' }
+    return targets[0] ?? { kind: 'localhost', name: 'localhost' }
   }
 
   function targetForState(projected) {
@@ -463,11 +477,11 @@ export function apply(ctx, config = {}) {
           view: (projected) => {
             const targets = targetsForState(projected)
             const target = primaryTarget(targets)
-            const primary = primaryHostOf(targets)
+            const primary = primaryTargetOf(targets)
             return {
               target: target.name,
               kind: target.kind,
-              primary: primary === undefined ? null : primary.name,
+              primary: primary.name,
               targets: targets.map((entry) => {
                 const described = describeTarget(entry)
                 return {
@@ -528,7 +542,7 @@ export function apply(ctx, config = {}) {
               kind: 'success',
               text: state.hosts.length === 0
                 ? `No SSH hosts were found in ${settings.configPath}. Current targets: ${selectionSummary(targets)}. Primary host: ${primaryHostLabel(targets)}.`
-                : `Current targets: ${selectionSummary(targets)}\nPrimary host: ${primaryHostLabel(targets)}\n\nSSH hosts from ${settings.configPath}:\n${formatHostTable(state.hosts)}\n\nUse /ssh <host> [<host> ...] to select hosts; the first host is the primary host. /ssh localhost clears the SSH host selection (localhost is always available).`,
+                : `Current targets: ${selectionSummary(targets)}\nPrimary host: ${primaryHostLabel(targets)}\n\nSSH hosts from ${settings.configPath}:\n${formatHostTable(state.hosts)}\n\nUse /ssh <primary> [<host> ...] to select hosts; the first entry (localhost or a host) is the primary host. /ssh localhost clears the SSH host selection and makes localhost primary.`,
             }
           }
           const tokens = splitSelectionArgs(input)
@@ -583,12 +597,18 @@ export function apply(ctx, config = {}) {
         text: `Could not switch execution target: ${error instanceof Error ? error.message : String(error)}`,
       }
     }
-    const primary = primaryHostOf(targets)
+    const primary = primaryTargetOf(targets)
     const label = targets.filter((target) => target.kind === 'host').length === 1 ? 'Current target' : 'Current targets'
-    if (primary === undefined) {
+    if (primary.kind === 'localhost' && targets.every((target) => target.kind !== 'host')) {
       return {
         kind: 'success',
-        text: 'Current target: localhost (always available). No SSH host is selected. The Agent will use local tools with your next message.',
+        text: 'Current target: localhost (always available). Primary host: localhost. No SSH host is selected. The Agent will use local tools with your next message.',
+      }
+    }
+    if (primary.kind === 'localhost') {
+      return {
+        kind: 'success',
+        text: `${label}: ${selectionSummary(targets)}. Primary host: localhost (always available). The Agent will use local tools as the default; selected SSH hosts remain available via an explicit host.`,
       }
     }
     return {
@@ -665,7 +685,7 @@ export function apply(ctx, config = {}) {
     name: 'ssh_exec',
     description: [
       'Run a shell command on a remote host defined in the user\'s ~/.ssh/config, through the system OpenSSH client.',
-      'Remote hosts are limited to the user\'s current target selection in the target bar. When SSH hosts are selected, omitting host runs on the primary host (the first selected host); pass host explicitly to target another selected host. A host that is not selected is rejected until the user changes the selection. localhost is always available through the local tools.',
+      'Remote hosts are limited to the user\'s current target selection in the target bar. The primary host is the first selected entry and may be localhost or an SSH host. When the primary host is an SSH host, omitting host runs on it; when the primary host is localhost, pass host explicitly for one of the selected SSH hosts. A host that is not selected is rejected until the user changes the selection. localhost is always available through the local tools.',
       'Pass the exact alias returned by ssh_hosts. Execution is non-interactive (BatchMode): the host must already trust this machine\'s key, and an unknown host key fails instead of prompting.',
       'stdout and stderr are returned with the exit code; a non-zero exit is a normal result to interpret, not a tool failure.',
       'Set workdir to enter a remote directory first; leading ~ and ~/ are expanded on the remote side. Commands run in a fresh remote shell, so use workdir instead of relying on a previous cd.',
@@ -674,7 +694,7 @@ export function apply(ctx, config = {}) {
     parameters: {
       host: {
         type: 'string',
-        description: 'Exact SSH host alias from ssh_hosts, for example "gpu-pro6000". Omit it to use the primary host; only selected hosts are accepted.',
+        description: 'Exact SSH host alias from ssh_hosts, for example "gpu-pro6000". Omit it to use the primary host when that host is an SSH host; if the primary host is localhost, pass a selected host explicitly. Only selected hosts are accepted.',
       },
       command: {
         type: 'string',
@@ -724,9 +744,17 @@ export function apply(ctx, config = {}) {
         )
       }
       if (requested.length === 0) {
-        if (selectedHosts.length > 0) {
-          // The first selected SSH host is the primary host.
-          requested = selectedHosts[0].name
+        const primary = primaryTarget(targets)
+        if (primary.kind === 'host') {
+          requested = primary.name
+        } else if (primary.kind === 'unknown') {
+          throw new Error(
+            `The primary host "${primary.name}" is not defined in ${settings.configPath}; pass host explicitly or ask the user to fix the target selection.`,
+          )
+        } else if (selectedHosts.length > 0) {
+          throw new Error(
+            `The primary host is localhost (this machine); pass host explicitly to run on one of the selected SSH hosts (${selectedHosts.map((target) => target.name).join(', ')}).`,
+          )
         } else {
           throw new Error(settings.strictTarget
             ? 'ssh_exec requires a host: no SSH host is selected in the target bar. Ask the user to select one first.'
@@ -831,6 +859,7 @@ export function apply(ctx, config = {}) {
       const targets = targetsForState(projected)
       const hosts = targets.filter((target) => target.kind === 'host')
       const unresolved = targets.filter((target) => target.kind === 'unknown')
+      const primary = primaryTargetOf(targets)
       if (unresolved.length > 0) {
         lines.push(
           `Current targets include unresolved entries: ${unresolved.map((target) => `\`${target.name}\``).join(', ')}.`,
@@ -838,11 +867,14 @@ export function apply(ctx, config = {}) {
         )
       }
       if (hosts.length > 0) {
-        const primary = hosts[0]
         lines.push(
           `Selected SSH hosts: **${hosts.map((target) => target.name).join('**, **')}**. localhost is always available for local tools.`,
-          `Primary host: **${primary.name}** — ${formatHostAddress(primary.host)}.`,
-          '`ssh_exec` without `host` runs on the primary host; pass `host` explicitly to target another selected host.',
+          primary.kind === 'localhost'
+            ? 'Primary host: **localhost** — this machine, always available.'
+            : `Primary host: **${primary.name}** — ${formatHostAddress(primary.host)}.`,
+          primary.kind === 'localhost'
+            ? 'Use the local tools for primary-target commands; `ssh_exec` requires an explicit `host` for one of the selected SSH hosts.'
+            : '`ssh_exec` without `host` runs on the primary host; pass `host` explicitly to target another selected host.',
           hosts.length === 1
             ? 'This target is binding: a host outside the selection is rejected.'
             : 'These targets are binding: only selected SSH hosts are accepted; a host outside the selection is rejected.',
@@ -854,7 +886,7 @@ export function apply(ctx, config = {}) {
         )
       } else {
         lines.push(
-          'Current target: **localhost** — this machine, always available.',
+          'Primary host: **localhost** — this machine, always available.',
           'Use the local tools (bash, read, write, edit) for commands about the target environment.',
           settings.strictTarget
             ? 'No SSH host is selected: `ssh_exec` and bash `ssh` are rejected until the user selects one in the target bar.'

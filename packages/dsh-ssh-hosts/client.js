@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
       'bar.unknown': '未知目标：{target}',
       'bar.switching': '切换中…',
       'bar.failed': '切换失败：{error}',
-      'bar.hint': '可多选；只有打钩的主机可访问，primary 是默认目标',
+      'bar.hint': '可多选；只有打钩的主机可访问；localhost 或已选主机都可以设为 primary',
       'bar.apply': '应用',
       'bar.applying': '应用中…',
       'bar.primary': 'PRIMARY',
@@ -50,7 +50,7 @@ window.__ModuleLoader__.load({
       'bar.unknown': 'Unknown target: {target}',
       'bar.switching': 'Switching…',
       'bar.failed': 'Could not switch: {error}',
-      'bar.hint': 'Multi-select; only checked hosts are reachable, and the primary is the default target',
+      'bar.hint': 'Multi-select; only checked hosts are reachable; localhost or a checked host can be primary',
       'bar.apply': 'Apply',
       'bar.applying': 'Applying…',
       'bar.primary': 'PRIMARY',
@@ -263,7 +263,19 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
 
       const hostTargets = targets.filter((target) => target.kind === 'host')
       const unknownTargets = targets.filter((target) => target.kind === 'unknown')
-      const currentKeys = hostTargets.map((target) => target.name)
+      const hostNames = hostTargets.map((target) => target.name)
+      const requestedPrimary = typeof projection?.primary === 'string' && projection.primary.length > 0
+        ? projection.primary
+        : (hostNames[0] ?? 'localhost')
+      const currentPrimary = requestedPrimary === 'localhost' || hostNames.includes(requestedPrimary)
+        ? requestedPrimary
+        : (hostNames[0] ?? 'localhost')
+      const orderedHosts = currentPrimary === 'localhost'
+        ? hostNames
+        : [currentPrimary, ...hostNames.filter((alias) => alias !== currentPrimary)]
+      const currentKeys = currentPrimary === 'localhost'
+        ? ['localhost', ...orderedHosts]
+        : [...orderedHosts, 'localhost']
       const draftKeys = draft ?? currentKeys
 
       const targetLabel = projection === undefined
@@ -277,8 +289,8 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
         ? undefined
         : hostTargets.length === 0
           ? (unknownTargets.length > 0 ? undefined : t('bar.localDetail'))
-          : hostTargets.length > 1
-            ? t('bar.primaryDetail', { target: hostTargets[0].name })
+          : currentPrimary === 'localhost' || hostTargets.length > 1
+            ? t('bar.primaryDetail', { target: currentPrimary })
             : (hostTargets[0].address ?? hosts.find((candidate) => candidate.alias === hostTargets[0].name)?.address)
 
       const place = React.useCallback(() => {
@@ -337,10 +349,23 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
       const toggleDraft = (key) => {
         if (pending !== undefined) return
         setSwitchError(undefined)
-        const selected = draftKeys.includes(key)
-        setDraft(selected
-          ? draftKeys.filter((entry) => entry !== key)
-          : [...draftKeys, key])
+        if (draftKeys.includes(key)) {
+          setDraft(draftKeys.filter((entry) => entry !== key))
+          return
+        }
+        if (draftKeys[0] === 'localhost') {
+          if (draftKeys.length === 1) {
+            // The first checked SSH host becomes primary over a bare localhost.
+            setDraft([key, 'localhost'])
+          } else {
+            setDraft([...draftKeys, key])
+          }
+          return
+        }
+        const localIndex = draftKeys.indexOf('localhost')
+        setDraft(localIndex < 0
+          ? [...draftKeys, key]
+          : [...draftKeys.slice(0, localIndex), key, ...draftKeys.slice(localIndex)])
       }
 
       const setPrimary = (key) => {
@@ -359,7 +384,7 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
           setSwitchError('commands are unavailable')
           return
         }
-        // The first selected host is the primary host; send draft order as-is.
+        // The first entry (localhost or an SSH host) is the primary host.
         const ordered = [...draftKeys]
         const line = ordered.length === 0 ? '/ssh localhost' : `/ssh ${ordered.join(' ')}`
         setPending(ordered.length === 0 ? 'localhost' : ordered.join(', '))
@@ -442,12 +467,10 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
       ])
 
       const rows = []
+      const localPrimary = draftKeys[0] === 'localhost'
       rows.push(h('div', {
         key: LOCAL_ROW_KEY,
         className: 'dsh-ssh-target-row dsh-ssh-target-rowStatic',
-        role: 'menuitemcheckbox',
-        'aria-checked': true,
-        'aria-disabled': true,
       }, [
         h('span', { key: 'icon', className: 'dsh-ssh-target-rowIcon' }, h(HomeIcon)),
         h('span', { key: 'main', className: 'dsh-ssh-target-rowMain' }, [
@@ -455,6 +478,22 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
           h('span', { key: 'detail', className: 'dsh-ssh-target-rowDetail' }, t('bar.localDetail')),
         ]),
         h('span', { key: 'check', className: 'dsh-ssh-target-check' }, h(CheckIcon)),
+        localPrimary
+          ? h('span', {
+            key: 'primary',
+            className: 'dsh-ssh-target-primary',
+            title: t('bar.primaryTitle'),
+          }, t('bar.primary'))
+          : h('button', {
+            key: 'primary',
+            type: 'button',
+            role: 'menuitem',
+            className: 'dsh-ssh-target-makePrimary',
+            title: t('bar.setPrimary'),
+            'aria-label': t('bar.setPrimaryAria', { target: 'localhost' }),
+            disabled: pending !== undefined,
+            onClick: () => setPrimary('localhost'),
+          }, t('bar.setPrimary')),
       ]))
 
       if (unknownTargets.length > 0) {

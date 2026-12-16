@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "SSH Hosts",
-    "description": "Multi-select hosts from ~/.ssh/config above the composer (localhost is always available), choose a primary host, and let the Agent run remote commands only on selected hosts through ssh_exec."
+    "description": "Multi-select hosts from ~/.ssh/config above the composer (localhost is always available), make localhost or a selected host primary, and let the Agent run remote commands only on selected hosts through ssh_exec."
   }
 }

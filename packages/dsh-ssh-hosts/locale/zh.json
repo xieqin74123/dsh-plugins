@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "SSH 主机",
-    "description": "对话输入框上方多选 ~/.ssh/config 中的 SSH 主机（localhost 始终可访问），支持设置 primary 主机，并让 Agent 只通过 ssh_exec 在选中的主机上执行远程命令。"
+    "description": "对话输入框上方多选 ~/.ssh/config 中的 SSH 主机（localhost 始终可访问），localhost 或已选主机均可设为 primary，并让 Agent 只通过 ssh_exec 在选中的主机上执行远程命令。"
   }
 }
