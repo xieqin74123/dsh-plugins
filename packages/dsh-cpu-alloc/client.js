@@ -452,7 +452,7 @@ div[class*="composerStack"] [data-slot="conversation.input.dock"] .dsh-cpu-bar{j
       )
     }
 
-    const inject = ['slots', 'locale', 'remote', 'remote.commands']
+    const inject = ['slots', 'locale', 'remote', 'remote:commands']
 
     function apply(ctx) {
       ctx.effect(() => {

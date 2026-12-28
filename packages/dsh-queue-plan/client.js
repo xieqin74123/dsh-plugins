@@ -423,9 +423,12 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
 div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-ssh-target-bar,.dsh-python-env-bar,.dsh-cpu-bar,.dsh-gpu-bar,.dsh-queue-bar)):not(:has([data-slot="conversation.input.dock"] .dsh-gpu-bar)) [data-slot="conversation.input.dock"] .dsh-cpu-bar{margin-right:var(--dsh-dock-edge-inset)}
 div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-ssh-target-bar,.dsh-python-env-bar,.dsh-cpu-bar,.dsh-gpu-bar,.dsh-queue-bar)) [data-slot="conversation.input.dock"] .dsh-gpu-bar{margin-right:var(--dsh-dock-edge-inset)}
 div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-ssh-target-bar,.dsh-python-env-bar,.dsh-cpu-bar,.dsh-gpu-bar,.dsh-queue-bar)):not(:has([data-slot="conversation.input.dock"] .dsh-cpu-bar)) [data-slot="conversation.input.dock"] .dsh-gpu-bar{margin-left:auto}
-div[class*="composerStack"]:has([data-slot="conversation.input.dock"] .dsh-queue-bar) [data-slot="conversation.input.dock"] .dsh-gpu-bar{margin-right:0}
+/* Queue owns the trailing edge. Use a higher specificity than the layout
+   rules duplicated into the other dock plugins: a hot reload can append one
+   of those stylesheets after this one, and an equal-specificity edge margin
+   would otherwise survive beside the queue chip as a large empty gap. */
+div[class*="composerStack"]:has([data-slot="conversation.input.dock"] .dsh-queue-bar):has([data-slot="conversation.input.dock"] :is(.dsh-cpu-bar,.dsh-gpu-bar)) [data-slot="conversation.input.dock"] :is(.dsh-cpu-bar,.dsh-gpu-bar){margin-right:0}
 div[class*="composerStack"]:has([data-slot="conversation.input.dock"] .dsh-queue-bar) [data-slot="conversation.input.dock"] .dsh-queue-bar{margin-right:var(--dsh-dock-edge-inset)}
-div[class*="composerStack"]:has([data-slot="conversation.input.dock"] .dsh-queue-bar) [data-slot="conversation.input.dock"] .dsh-cpu-bar{margin-right:0}
 div[class*="composerStack"]:has([data-slot="conversation.input.dock"] .dsh-queue-bar):not(:has([data-slot="conversation.input.dock"] .dsh-cpu-bar)):not(:has([data-slot="conversation.input.dock"] .dsh-gpu-bar)) [data-slot="conversation.input.dock"] .dsh-queue-bar{margin-left:auto}
 div[class*="composerStack"] [data-slot="conversation.input.dock"] .dsh-queue-bar{justify-content:flex-end}
 `
@@ -1509,7 +1512,7 @@ div[class*="composerStack"] [data-slot="conversation.input.dock"] .dsh-queue-bar
       )
     }
 
-    const inject = ['slots', 'locale', 'remote', 'remote.commands']
+    const inject = ['slots', 'locale', 'remote', 'remote:commands']
 
     function apply(ctx) {
       ctx.effect(() => {

@@ -141,7 +141,7 @@ div[class*="composerStack"]:has([data-slot="conversation.input.dock"] :is(.dsh-s
       )
     }
 
-    const inject = ['slots', 'locale', 'remote', 'remote.commands']
+    const inject = ['slots', 'locale', 'remote', 'remote:commands']
 
     function apply(ctx) {
       ctx.effect(() => {
