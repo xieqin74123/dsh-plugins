@@ -49,7 +49,7 @@ import {
   planVirtualWindow,
   resolveCompactionPolicy,
 } from './lib/window.js'
-import { foldContextLimit, initialState } from './lib/state.js'
+import { foldContextLimit, initialState, selectedLimitFor } from './lib/state.js'
 
 /** Loader plugin name. */
 export const name = 'context-limit'
@@ -59,8 +59,11 @@ export const inject = ['sessionProjections', 'tokenMeter']
 
 /** Tunables live in the user's patch layer so they survive upgrades. */
 export const Config = z.object({
-  /** Initial cap for sessions without a recorded choice; `0` follows the model. */
-  defaultLimitTokens: z.number().default(0),
+  /**
+   * Initial cap for sessions without a recorded choice; `0` follows the model.
+   * Volatile so the Plugins page can edit it in place without restarting.
+   */
+  defaultLimitTokens: z.number().default(0).volatile(),
   /** Preset token limits offered by the menu and `/context`. */
   presets: z.array(z.number()).default([...DEFAULT_PRESETS]),
   /** Fraction of the effective window at which the cap-based trigger runs. */
@@ -128,6 +131,18 @@ function positiveInteger(value, fallback, minimum, maximum) {
   const number = Number(value)
   if (!Number.isFinite(number)) return fallback
   return Math.min(maximum, Math.max(minimum, Math.floor(number)))
+}
+
+/** Read a plain or volatile (`{ get() }`) configuration value. */
+function configValue(value) {
+  if (value !== null && typeof value === 'object' && typeof value.get === 'function') {
+    try {
+      return value.get()
+    } catch {
+      return undefined
+    }
+  }
+  return value
 }
 
 function errorMessage(error) {
@@ -242,7 +257,9 @@ export function apply(ctx, config = {}) {
   const maxLimit = positiveInteger(config.maxLimitTokens, MAX_LIMIT_TOKENS, minLimit, 128 * 1024 * 1024)
   const ratio = normalizeRatio(config.thresholdRatio)
   const presets = normalizePresets(config.presets, minLimit, maxLimit)
-  const defaultLimit = normalizeDefaultLimit(config.defaultLimitTokens, minLimit, maxLimit)
+  // `defaultLimitTokens` is volatile, so every read sees the latest accepted
+  // configuration written from the Plugins page without restarting the plugin.
+  const currentDefaultLimit = () => normalizeDefaultLimit(configValue(config.defaultLimitTokens), minLimit, maxLimit)
   const autoCompact = config.autoCompact !== false
   const enableCommands = config.enableCommands !== false
 
@@ -274,9 +291,7 @@ export function apply(ctx, config = {}) {
   }
 
   function selectedLimitOf(session) {
-    const state = readState(session)
-    if (state !== undefined && typeof state.selectedLimit === 'number') return state.selectedLimit
-    return defaultLimit
+    return selectedLimitFor(readState(session), currentDefaultLimit())
   }
 
   function rememberWindow(provider, model, window) {
@@ -451,7 +466,7 @@ export function apply(ctx, config = {}) {
     const { agent, rawInput, signal } = invocation
     const session = agent.session
     const state = readState(session)
-    const selectedLimit = state !== undefined && typeof state.selectedLimit === 'number' ? state.selectedLimit : defaultLimit
+    const selectedLimit = selectedLimitFor(state, currentDefaultLimit())
     const liveSelection = agent.model?.current?.()
     const target = liveSelection !== undefined && liveSelection.provider !== undefined && liveSelection.model !== undefined
       ? liveSelection
@@ -574,7 +589,7 @@ export function apply(ctx, config = {}) {
         key: PROJECTION_KEY,
         stateSchema,
         stateVersion: 1,
-        init: () => initialState(defaultLimit),
+        init: () => initialState(currentDefaultLimit()),
         apply: (previous, event) => foldContextLimit(previous, event, {
           commandName: COMMAND_NAME,
           minLimit,
@@ -587,12 +602,13 @@ export function apply(ctx, config = {}) {
             const model = projected.model
             const modelWindow = knownWindow(provider, model)
             const policy = routePolicies.get(routeKey(provider, model)) ?? resolveCompactionPolicy(undefined, provider, model)
-            const effective = projected.selectedLimit > 0
-              ? effectiveLimit(projected.selectedLimit, modelWindow > 0 ? modelWindow : undefined)
+            const selectedLimit = selectedLimitFor(projected, currentDefaultLimit())
+            const effective = selectedLimit > 0
+              ? effectiveLimit(selectedLimit, modelWindow > 0 ? modelWindow : undefined)
               : modelWindow
             const trigger = autoCompact
               ? effectiveTrigger({
-                limit: projected.selectedLimit,
+                limit: selectedLimit,
                 declaredWindow: modelWindow > 0 ? modelWindow : undefined,
                 ratio,
                 policy,
@@ -600,12 +616,12 @@ export function apply(ctx, config = {}) {
               : (modelWindow > 0 ? builtinThreshold(modelWindow, policy) : 0)
             const builtin = modelWindow > 0 ? builtinThreshold(modelWindow, policy) : 0
             const capActive = autoCompact
-              && projected.selectedLimit > 0
+              && selectedLimit > 0
               && trigger > 0
               && (builtin === 0 || trigger < builtin)
             const compactionState = routeBackend.get(routeKey(provider, model)) ?? 'unknown'
             const key = [
-              projected.selectedLimit,
+              selectedLimit,
               projected.pendingLimit !== undefined,
               provider,
               model,
@@ -623,7 +639,7 @@ export function apply(ctx, config = {}) {
             ].join('|')
             if (viewCache !== undefined && viewCache.key === key) return viewCache.view
             const view = {
-              selectedLimit: projected.selectedLimit,
+              selectedLimit,
               pending: projected.pendingLimit !== undefined,
               provider,
               model,

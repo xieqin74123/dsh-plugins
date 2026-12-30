@@ -27,7 +27,7 @@ const VIEW = {
   revision: 3,
 }
 
-function loadClientModule() {
+function loadClientModule(react = {}) {
   const document = {
     querySelector() { return null },
     createElement() { return { dataset: {}, textContent: '', remove() {} } },
@@ -51,7 +51,7 @@ function loadClientModule() {
   assert.ok(definition, 'bundle registers a factory')
   assert.equal(definition.id, '@local/dsh-context-limit')
   const require = (specifier) => {
-    if (specifier === 'react') return {}
+    if (specifier === 'react') return react
     if (specifier === 'react-dom') return { createPortal() {} }
     throw new Error(`unexpected require: ${specifier}`)
   }
@@ -62,18 +62,19 @@ const { definition, exports, document } = loadClientModule()
 const rawLoader = exports.__test.loadProjectionView
 // The bundle runs in a vm realm, so normalize its result to host objects.
 const loader = async (options) => JSON.parse(JSON.stringify(await rawLoader(options)))
+const defaultLimitOps = (tokens) => JSON.parse(JSON.stringify(exports.__test.defaultLimitOps(tokens)))
 const labels = { missing: 'missing', unavailable: 'unavailable' }
 
 test('client plugin injects the services and wire the projection fallback', () => {
   assert.ok(exports.inject.includes('sessions'))
   assert.ok(exports.inject.includes('remote:session'))
-  let slot
+  const slots = []
   const ctx = {
     effect(fn) { return fn() },
     locale: { register() { return () => {} } },
     slots: {
       inject(key, callback) { callback(key) },
-      register(config, component) { slot = { config, component }; return () => {} },
+      register(config, component) { slots.push({ config, component }); return () => {} },
     },
     remote: {
       commands: { execute() {} },
@@ -88,15 +89,26 @@ test('client plugin injects the services and wire the projection fallback', () =
     },
   }
   exports.apply(ctx)
-  assert.equal(slot.config.name, 'conversation.input.right')
-  assert.equal(slot.config.id, 'context-limit')
-  assert.equal(slot.config.order, 19)
-  const props = slot.config.inject()
+  const bar = slots.find(slot => slot.config.name === 'conversation.input.right')
+  const settings = slots.find(slot => slot.config.name === 'plugins.row.config')
+  assert.ok(bar, 'registers the composer control')
+  assert.ok(settings, 'registers the Plugins page configuration page')
+  assert.equal(bar.config.id, 'context-limit')
+  assert.equal(bar.config.order, 19)
+  assert.equal(settings.config.key, '@local/dsh-context-limit#context-limit')
+  assert.equal(settings.config.locale, 'context-limit')
+  assert.equal(typeof settings.component, 'function')
+  const props = bar.config.inject()
   assert.equal(JSON.stringify(props.refreshProjections('abc')), JSON.stringify({ id: 'abc' }))
   const signal = new AbortController().signal
   const request = props.fetchProjections('abc', signal)
   assert.equal(request.request.sessionId, 'abc')
   assert.equal(request.signal, signal)
+})
+
+test('default limit operations set a cap or clear the override', () => {
+  assert.deepEqual(defaultLimitOps(0), [{ op: 'unset', path: ['defaultLimitTokens'] }])
+  assert.deepEqual(defaultLimitOps(262144), [{ op: 'set', path: ['defaultLimitTokens'], value: 262144 }])
 })
 
 test('refreshes the shared store first, then reads the exact projection', async () => {
@@ -203,4 +215,151 @@ test('missing fetch support surfaces the refresh failure or unavailable text', a
     labels,
   })
   assert.deepEqual(refreshFailed, { error: 'offline' })
+})
+
+/**
+ * Tiny hooks runtime for the settings page, enough to run a function component
+ * and its effect once, then re-render after a click or a prop change.
+ */
+function createFakeReact() {
+  let runtime
+  const React = {
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      const nextProps = { ...(props ?? {}) }
+      if (children.length === 1) nextProps.children = children[0]
+      else if (children.length > 1) nextProps.children = children
+      return { type, props: nextProps }
+    },
+    useState(initial) {
+      const index = runtime.hookIndex++
+      if (!(index in runtime.hooks)) runtime.hooks[index] = typeof initial === 'function' ? initial() : initial
+      const set = (next) => {
+        runtime.hooks[index] = typeof next === 'function' ? next(runtime.hooks[index]) : next
+      }
+      return [runtime.hooks[index], set]
+    },
+    useEffect(effect, deps) {
+      const index = runtime.hookIndex++
+      const previous = runtime.effects[index]
+      const changed = previous === undefined || deps === undefined || deps.length !== previous.length ||
+        deps.some((value, at) => !Object.is(value, previous[at]))
+      if (changed) runtime.pendingEffects.push({ index, effect, deps })
+    },
+  }
+  const render = (component, props) => {
+    runtime ??= { hooks: [], effects: [], pendingEffects: [], hookIndex: 0 }
+    for (let pass = 0; pass < 10; pass++) {
+      runtime.hookIndex = 0
+      runtime.pendingEffects = []
+      const tree = component(props)
+      for (const pending of runtime.pendingEffects) {
+        runtime.effects[pending.index] = pending.deps
+        pending.effect()
+      }
+      if (runtime.pendingEffects.length === 0) return tree
+    }
+    throw new Error('settings component did not settle')
+  }
+  return { React, render }
+}
+
+function walkTree(node, visit) {
+  if (node === null || node === undefined || typeof node === 'boolean') return
+  if (Array.isArray(node)) {
+    for (const child of node) walkTree(child, visit)
+    return
+  }
+  if (typeof node !== 'object') return
+  visit(node)
+  if (node.props?.children !== undefined) walkTree(node.props.children, visit)
+}
+
+function findAll(tree, predicate) {
+  const found = []
+  walkTree(tree, (node) => {
+    if (node.type !== undefined && predicate(node)) found.push(node)
+  })
+  return found
+}
+
+const t = (key, params) => params === undefined ? key : `${key}:${JSON.stringify(params)}`
+
+function makeConfigForm(defaultLimitTokens, mutate) {
+  return {
+    state: {
+      status: 'ready',
+      value: { defaultLimitTokens },
+      base: { defaultLimitTokens: 0 },
+      user: defaultLimitTokens === 0 ? {} : { defaultLimitTokens },
+      revision: 1,
+      writable: true,
+    },
+    mutate,
+  }
+}
+
+test('settings page renders and saves a preset default limit', async () => {
+  const fake = createFakeReact()
+  const { exports: clientExports } = loadClientModule(fake.React)
+  const Panel = clientExports.__test.DefaultLimitPanel
+  const mutations = []
+  const form = (tokens) => makeConfigForm(tokens, async (ops) => {
+    mutations.push(JSON.parse(JSON.stringify(ops)))
+    return true
+  })
+
+  let tree = fake.render(Panel, { view: 'page', form: form(0), t })
+  assert.equal(findAll(tree, node => node.props.key === 'auto')[0].props['aria-current'], 'true')
+  assert.equal(findAll(tree, node => node.props.key === 'preset-262144')[0].props['aria-current'], undefined)
+
+  await findAll(tree, node => node.props.key === 'preset-262144')[0].props.onClick()
+  assert.deepEqual(mutations, [[{ op: 'set', path: ['defaultLimitTokens'], value: 262144 }]])
+
+  tree = fake.render(Panel, { view: 'page', form: form(262144), t })
+  assert.equal(findAll(tree, node => node.props.key === 'preset-262144')[0].props['aria-current'], 'true')
+  assert.equal(findAll(tree, node => node.props.key === 'auto')[0].props['aria-current'], undefined)
+
+  await findAll(tree, node => node.props.key === 'auto')[0].props.onClick()
+  assert.deepEqual(mutations[1], [{ op: 'unset', path: ['defaultLimitTokens'] }])
+})
+
+test('settings page validates and saves a custom default limit', async () => {
+  const fake = createFakeReact()
+  const { exports: clientExports } = loadClientModule(fake.React)
+  const Panel = clientExports.__test.DefaultLimitPanel
+  const mutations = []
+  const form = makeConfigForm(0, async (ops) => {
+    mutations.push(JSON.parse(JSON.stringify(ops)))
+    return true
+  })
+
+  let tree = fake.render(Panel, { view: 'page', form, t })
+  findAll(tree, node => node.props.key === 'input')[0].props.onChange({ target: { value: 'not-a-number' } })
+  tree = fake.render(Panel, { view: 'page', form, t })
+  await findAll(tree, node => node.props.key === 'apply')[0].props.onClick()
+  tree = fake.render(Panel, { view: 'page', form, t })
+  assert.match(String(findAll(tree, node => node.props.role === 'alert')[0].props.children), /defaults\.invalid/)
+  assert.equal(mutations.length, 0)
+
+  findAll(tree, node => node.props.key === 'input')[0].props.onChange({ target: { value: '512k' } })
+  tree = fake.render(Panel, { view: 'page', form, t })
+  assert.equal(findAll(tree, node => node.props.key === 'apply')[0].props.disabled, false)
+  await findAll(tree, node => node.props.key === 'apply')[0].props.onClick()
+  assert.deepEqual(mutations, [[{ op: 'set', path: ['defaultLimitTokens'], value: 524288 }]])
+})
+
+test('settings page explains an unavailable form and renders a summary', async () => {
+  const fake = createFakeReact()
+  const { exports: clientExports } = loadClientModule(fake.React)
+  const Panel = clientExports.__test.DefaultLimitPanel
+  const unavailable = fake.render(Panel, { view: 'page', form: undefined, t })
+  assert.match(JSON.stringify(unavailable), /defaults\.unavailable/)
+  const summary = fake.render(Panel, {
+    view: 'summary',
+    form: makeConfigForm(131072, async () => true),
+    t,
+  })
+  assert.equal(summary.type, 'span')
+  assert.match(JSON.stringify(summary), /defaults\.summary/)
 })

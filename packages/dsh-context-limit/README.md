@@ -11,6 +11,7 @@
   - **跟随模型（自动）**：不额外设限，沿用模型声明的上下文窗口与内置压缩策略，插件不改变默认行为；
   - **预设档位**：`128K` / `256K` / `512K` / `1M`；
   - **自定义**：输入 token 数，支持 `128k`、`1.5M`、`200000` 等写法。
+- **默认上限设置**：在 **插件 → 上下文上限** 详情页的「包含的组件」列表里点击 **上下文上限** 行，在配置页设置新会话的默认上限（自动或预设档位/自定义 token 数）。修改保存在当前 profile 的配置里并立即生效，无需重启；新建对话和尚未单独选择上限的对话会使用该默认值，已经选过上限的对话保持不变。
 - **有效窗口**：实际生效窗口为 `min(所选上限, 模型声明窗口)`；如果模型适配器没有声明窗口，则使用所选上限。菜单会提示被模型窗口限制的情况。选择不低于模型窗口的上限时，仍会按 `thresholdRatio` 在早于内置触发点时提前压缩。
 - **自动压缩**：复用当前 Agent 预设里的内置压缩后端（`@deepseek-ai/dsh-compaction-basic`）完成摘要、压缩锁、摘要预算、溢出恢复与失败保护。插件通过 `ctx.llm.resolveModelInfo()` 向该后端报告一个**虚拟上下文窗口**，使它的压力触发点等于有效窗口的 `thresholdRatio`（默认 0.85）：
   - 例如 1M 模型选择 `128K`：内置触发点从约 943K 提前到 111,411（约 108.8K，85% × 128K）；
@@ -36,7 +37,7 @@ https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-context-limit
 
 ## 配置
 
-bundle 的 patch 默认写入以下配置，可在 `~/.dsh/profiles/web/cordis.patch.yml` 中按行 id 覆盖：
+bundle 的 patch 默认写入以下配置。其中 `defaultLimitTokens` 可以直接在插件页的配置表单中修改（见下一节），其余字段可在 `~/.dsh/profiles/web/cordis.patch.yml` 中按行 id 覆盖：
 
 ```yaml
 - id: context-limit
@@ -52,13 +53,24 @@ bundle 的 patch 默认写入以下配置，可在 `~/.dsh/profiles/web/cordis.p
 
 | 字段 | 默认值 | 说明 |
 |---|---|---|
-| `defaultLimitTokens` | `0` | 新会话的默认上限；`0` 表示跟随模型。只影响尚未记录选择的会话 |
+| `defaultLimitTokens` | `0` | 新会话的默认上限；`0` 表示跟随模型。只影响尚未记录选择的会话；可在插件页配置表单中直接修改 |
 | `presets` | `[131072, 262144, 524288, 1048576]` | 菜单中提供的预设档位；超出 `minLimitTokens`–`maxLimitTokens` 的条目会被忽略 |
 | `thresholdRatio` | `0.85` | 按上限压缩的触发比例（有效窗口的百分比），限制在 `0.3`–`0.95` |
 | `minLimitTokens` | `32768` | 允许选择的最小上限 |
 | `maxLimitTokens` | `16777216` | 允许选择的最大上限 |
 | `autoCompact` | `true` | 是否按所选上限提前触发压缩；关闭后只显示上限，自动压缩仍按内置模型窗口策略运行 |
 | `enableCommands` | `true` | 是否注册 `/context` 命令；菜单依赖它提交选择。关闭后菜单只读并提示，无法修改上限 |
+
+## 设置默认上限
+
+打开 **插件** 面板，点开已安装的 **上下文上限** 插件详情页，然后点击「包含的组件」列表里的 **上下文上限** 行（该按钮的无障碍名称为 **配置 上下文上限**；英文界面为 **Plugins → Context limit → Components → Context limit / Configure Context limit**），即可在配置页里：
+
+- 选择 **自动（跟随模型）** 清除默认上限；
+- 选择预设档位，或输入自定义 token 数后点击 **设为默认**。
+
+保存后配置会写入当前 profile（通常是 `~/.dsh/profiles/web/cordis.patch.yml`），通过 volatile 字段原地更新，**立即生效且无需重启**。配置页显示的是当前生效的默认值，保存失败或只读时会给出提示。默认值只影响尚未记录选择的会话；已经通过顶部「上下文」控件或 `/context` 选过上限的会话保持不变。新的会话会自动使用已保存的默认值。
+
+配置页使用内置的默认档位（`128K` / `256K` / `512K` / `1M`）与默认范围（`32768`–`16777216`）。如果通过 YAML 自定义了 `presets`、`minLimitTokens` 或 `maxLimitTokens`，菜单与 `/context` 会使用自定义配置，而配置页仍按默认档位展示；此时直接用 YAML 设置 `defaultLimitTokens` 或使用菜单/命令设置单个会话即可。
 
 ## 与内置压缩的关系
 

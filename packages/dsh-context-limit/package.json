@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-context-limit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Let the user cap a conversation's model context window and automatically compact older history as pressure approaches the cap.",
   "author": "Qin Xie",
   "license": "MIT",

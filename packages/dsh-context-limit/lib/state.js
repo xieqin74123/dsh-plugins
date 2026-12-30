@@ -26,6 +26,21 @@ export function initialState(defaultLimit) {
 }
 
 /**
+ * Resolve the cap a session currently uses. A recorded selection always wins;
+ * a session without any recorded selection (revision 0, or no state yet)
+ * follows the live default, so changing the default reaches untouched
+ * conversations without reinitializing their stored projection state.
+ * @param {object|undefined} state - projection state, when one exists.
+ * @param {number} defaultLimit - current normalized default cap, `0` for auto.
+ * @returns {number} selected cap in tokens.
+ */
+export function selectedLimitFor(state, defaultLimit) {
+  if (state === undefined || typeof state.selectedLimit !== 'number') return defaultLimit
+  if (state.selectionRevision === 0) return defaultLimit
+  return state.selectedLimit
+}
+
+/**
  * Fold one durable session event into the context-limit state.
  * @param {object} previous - previous state (must not be mutated).
  * @param {object} event - committed session event.

@@ -7,6 +7,10 @@ window.__ModuleLoader__.load({
 
     const PACKAGE = '@local/dsh-context-limit'
     const PROJECTION_KEY = 'context-limit'
+    const ROW_CONFIG_KEY = `${PACKAGE}#context-limit`
+    const DEFAULT_PRESETS = [131072, 262144, 524288, 1048576]
+    const DEFAULT_MIN_LIMIT = 32768
+    const DEFAULT_MAX_LIMIT = 16777216
 
     const zh = {
       'ctx.label': '上下文',
@@ -54,6 +58,27 @@ window.__ModuleLoader__.load({
       'ctx.tokensLabel': '{count} 个 token',
       'ctx.commandsUnavailable': '命令服务不可用',
       'ctx.commandGone': '命令暂不可用：{line}',
+      'defaults.summary': '默认上限：{value}',
+      'defaults.title': '默认上下文上限',
+      'defaults.desc': '新建对话以及尚未选择上限的对话会使用这个默认值；已经单独选择过上限的对话保持不变。',
+      'defaults.currentLabel': '当前默认',
+      'defaults.valueWithExact': '{short}（{exact} tokens）',
+      'defaults.auto': '自动（跟随模型）',
+      'defaults.autoDetail': '不设默认上限，跟随模型声明的上下文窗口。',
+      'defaults.presets': '默认档位',
+      'defaults.custom': '自定义 token 数',
+      'defaults.customPlaceholder': '例如 128k 或 200000',
+      'defaults.apply': '设为默认',
+      'defaults.saving': '保存中…',
+      'defaults.saved': '已保存默认上限；新对话会使用这个值。',
+      'defaults.failed': '保存失败：{error}',
+      'defaults.refused': 'Host 拒绝了这次修改',
+      'defaults.loading': '正在读取默认上限设置…',
+      'defaults.unavailable': '当前环境没有提供可编辑的配置表单。',
+      'defaults.readOnly': '当前配置不可写入；请检查 profile 是否可写。',
+      'defaults.range': '默认上限需在 {min}–{max} 之间（{minExact}–{maxExact} tokens）',
+      'defaults.invalid': '无法识别「{input}」；请输入 token 数（例如 128k、1M、200000）',
+      'defaults.note': '保存在当前 profile 的配置中，立即生效，无需重启；也可以在 profile 的 cordis.patch.yml 中直接编辑 defaultLimitTokens。',
     }
 
     const en = {
@@ -102,6 +127,27 @@ window.__ModuleLoader__.load({
       'ctx.tokensLabel': '{count} tokens',
       'ctx.commandsUnavailable': 'commands are unavailable',
       'ctx.commandGone': '{line} is no longer available',
+      'defaults.summary': 'Default limit: {value}',
+      'defaults.title': 'Default context limit',
+      'defaults.desc': 'New conversations and conversations without their own choice start with this limit; conversations that already picked a limit keep it.',
+      'defaults.currentLabel': 'Current default',
+      'defaults.valueWithExact': '{short} ({exact} tokens)',
+      'defaults.auto': 'Auto (follow the model)',
+      'defaults.autoDetail': 'Do not set a default cap; follow the model\'s declared context window.',
+      'defaults.presets': 'Default presets',
+      'defaults.custom': 'Custom token count',
+      'defaults.customPlaceholder': 'e.g. 128k or 200000',
+      'defaults.apply': 'Set default',
+      'defaults.saving': 'Saving…',
+      'defaults.saved': 'Default limit saved; new conversations will use it.',
+      'defaults.failed': 'Could not save: {error}',
+      'defaults.refused': 'the Host refused this change',
+      'defaults.loading': 'Loading the default limit setting…',
+      'defaults.unavailable': 'This environment does not provide an editable configuration form.',
+      'defaults.readOnly': 'The configuration is read-only; check that this profile is writable.',
+      'defaults.range': 'The default limit must be between {min} and {max} ({minExact}–{maxExact} tokens)',
+      'defaults.invalid': 'Cannot read "{input}"; enter a token count such as 128k, 1M, or 200000',
+      'defaults.note': 'Saved in this profile\'s configuration and applied immediately without a restart; you can also edit defaultLimitTokens in the profile\'s cordis.patch.yml directly.',
     }
 
     const STYLE = `
@@ -145,6 +191,24 @@ window.__ModuleLoader__.load({
 .dsh-ctx-apply:hover,.dsh-ctx-apply:focus-visible{background:var(--dsw-alias-interactive-bg-hover)}
 .dsh-ctx-apply:disabled{opacity:.55;cursor:default}
 .dsh-ctx-retryRow{display:flex;justify-content:flex-end;padding:2px 4px 6px}
+.dsh-ctx-settings{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;width:100%;max-width:640px;padding:16px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+.dsh-ctx-settingsHead{display:flex;flex-direction:column;gap:4px;min-width:0}
+.dsh-ctx-settingsTitle{margin:0;font-size:14px;font-weight:500;line-height:20px}
+.dsh-ctx-settingsDesc{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px}
+.dsh-ctx-settingsCurrent{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+.dsh-ctx-settingsCurrentValue{font-family:var(--dsw-font-mono);color:var(--dsw-alias-label-primary)}
+.dsh-ctx-settingsGroup{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dsh-ctx-settingsLabel{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px}
+.dsh-ctx-settingsGrid{display:flex;flex-wrap:wrap;gap:6px}
+.dsh-ctx-settingsGrid .dsh-ctx-chip{height:30px;min-width:52px;line-height:28px}
+.dsh-ctx-settingsGrid .dsh-ctx-chipWide{min-width:0;font-family:inherit}
+.dsh-ctx-settingsCustom{display:flex;align-items:center;gap:6px;max-width:420px;min-width:0}
+.dsh-ctx-settingsCustom .dsh-ctx-input{height:30px}
+.dsh-ctx-settingsMessage{margin:0;font-size:12px;line-height:18px}
+.dsh-ctx-settingsMessageOk{color:var(--dsw-alias-state-success-primary)}
+.dsh-ctx-settingsMessageError{color:var(--dsw-alias-state-error-primary)}
+.dsh-ctx-settingsNote{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:18px}
+.dsh-ctx-settingsSummary{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary)}
 .dsh-ctx-state{padding:10px 12px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;text-align:center}
 .dsh-ctx-stateError{color:var(--dsw-alias-state-error-primary);text-align:left}
 .dsh-ctx-foot{padding:7px 12px 9px;border-top:.5px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-tertiary);font-size:10px;line-height:15px;flex:none}
@@ -694,6 +758,203 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function defaultLimitText(tokens, t) {
+      if (typeof tokens !== 'number' || !Number.isFinite(tokens) || tokens <= 0) return t('defaults.auto')
+      return t('defaults.valueWithExact', {
+        short: formatTokens(tokens),
+        exact: formatExact(tokens),
+      })
+    }
+
+    /** Settings path operations that save one default cap; `0` clears the override. */
+    function defaultLimitOps(tokens) {
+      return tokens === 0
+        ? [{ op: 'unset', path: ['defaultLimitTokens'] }]
+        : [{ op: 'set', path: ['defaultLimitTokens'], value: tokens }]
+    }
+
+    function DefaultLimitPanel({ view, form, t }) {
+      const snapshot = form?.state
+      const status = snapshot?.status ?? (form === undefined ? 'unavailable' : 'loading')
+      const rawDefault = snapshot?.value?.defaultLimitTokens
+      const current = status === 'ready' && typeof rawDefault === 'number' && Number.isFinite(rawDefault)
+        ? Math.max(0, Math.floor(rawDefault))
+        : 0
+      const writable = snapshot?.writable !== false
+      const [busy, setBusy] = React.useState(false)
+      const [pendingValue, setPendingValue] = React.useState(undefined)
+      const [custom, setCustom] = React.useState('')
+      const [customDirty, setCustomDirty] = React.useState(false)
+      const [customError, setCustomError] = React.useState(undefined)
+      const [notice, setNotice] = React.useState(undefined)
+      const ready = status === 'ready' && typeof form?.mutate === 'function'
+      const editable = ready && writable && !busy
+
+      React.useEffect(() => {
+        if (customDirty || !ready) return
+        if (current > 0 && !DEFAULT_PRESETS.includes(current)) setCustom(String(current))
+      }, [customDirty, ready, current])
+
+      const save = async (tokens) => {
+        if (!editable || typeof form?.mutate !== 'function') return
+        setBusy(true)
+        setPendingValue(tokens)
+        setCustomError(undefined)
+        setNotice(undefined)
+        try {
+          const accepted = await form.mutate(defaultLimitOps(tokens))
+          if (!accepted) {
+            setNotice({ kind: 'error', text: t('defaults.failed', { error: t('defaults.refused') }) })
+            return
+          }
+          setCustomDirty(false)
+          if (tokens === 0 || DEFAULT_PRESETS.includes(tokens)) setCustom('')
+          setNotice({ kind: 'ok', text: t('defaults.saved') })
+        } catch (error) {
+          setNotice({
+            kind: 'error',
+            text: t('defaults.failed', { error: remoteErrorText(error, t('defaults.refused')) }),
+          })
+        } finally {
+          setBusy(false)
+          setPendingValue(undefined)
+        }
+      }
+
+      const applyCustom = () => {
+        if (!editable) return
+        const raw = custom.trim()
+        if (raw.length === 0) return
+        const tokens = parseClientTokens(raw)
+        if (tokens === null) {
+          setCustomError(t('defaults.invalid', { input: raw }))
+          return
+        }
+        if (tokens < DEFAULT_MIN_LIMIT || tokens > DEFAULT_MAX_LIMIT) {
+          setCustomError(t('defaults.range', {
+            min: formatTokens(DEFAULT_MIN_LIMIT),
+            max: formatTokens(DEFAULT_MAX_LIMIT),
+            minExact: formatExact(DEFAULT_MIN_LIMIT),
+            maxExact: formatExact(DEFAULT_MAX_LIMIT),
+          }))
+          return
+        }
+        return save(tokens)
+      }
+
+      if (view === 'summary') {
+        if (!ready) return null
+        return h('span', { className: 'dsh-ctx-settingsSummary' }, t('defaults.summary', { value: defaultLimitText(current, t) }))
+      }
+
+      const currentValue = defaultLimitText(current, t)
+      const chips = [
+        h('button', {
+          key: 'auto',
+          type: 'button',
+          className: 'dsh-ctx-chip dsh-ctx-chipWide',
+          title: t('defaults.autoDetail'),
+          'aria-current': (busy ? pendingValue === 0 : current === 0) ? 'true' : undefined,
+          disabled: !editable,
+          onClick: () => save(0),
+        }, t('defaults.auto')),
+      ]
+      for (const preset of DEFAULT_PRESETS) {
+        const active = busy ? pendingValue === preset : current === preset
+        chips.push(h('button', {
+          key: `preset-${preset}`,
+          type: 'button',
+          className: 'dsh-ctx-chip',
+          'aria-current': active ? 'true' : undefined,
+          title: `${formatExact(preset)} tokens`,
+          disabled: !editable,
+          onClick: () => save(preset),
+        }, formatTokens(preset)))
+      }
+
+      const customRow = h('div', { key: 'custom', className: 'dsh-ctx-settingsCustom' }, [
+        h('input', {
+          key: 'input',
+          type: 'text',
+          className: 'dsh-ctx-input',
+          value: custom,
+          placeholder: t('defaults.customPlaceholder'),
+          'aria-label': t('defaults.custom'),
+          'aria-invalid': customError !== undefined,
+          disabled: !editable,
+          onChange: (event) => {
+            setCustom(event.target.value)
+            setCustomDirty(true)
+            if (customError !== undefined) setCustomError(undefined)
+            if (notice !== undefined) setNotice(undefined)
+          },
+          onKeyDown: (event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            applyCustom()
+          },
+        }),
+        h('button', {
+          key: 'apply',
+          type: 'button',
+          className: 'dsh-ctx-apply',
+          disabled: !editable || custom.trim().length === 0,
+          onClick: applyCustom,
+        }, busy && pendingValue !== 0 && !DEFAULT_PRESETS.includes(pendingValue) ? t('defaults.saving') : t('defaults.apply')),
+      ])
+
+      const messages = []
+      if (customError !== undefined) {
+        messages.push(h('p', {
+          key: 'customError',
+          className: 'dsh-ctx-settingsMessage dsh-ctx-settingsMessageError',
+          role: 'alert',
+        }, customError))
+      }
+      if (notice !== undefined) {
+        messages.push(h('p', {
+          key: 'notice',
+          className: `dsh-ctx-settingsMessage ${notice.kind === 'ok' ? 'dsh-ctx-settingsMessageOk' : 'dsh-ctx-settingsMessageError'}`,
+          role: notice.kind === 'ok' ? 'status' : 'alert',
+        }, notice.text))
+      }
+
+      let content
+      if (form === undefined || status === 'unavailable') {
+        content = [h('p', { key: 'unavailable', className: 'dsh-ctx-settingsMessage dsh-ctx-settingsMessageError', role: 'alert' }, t('defaults.unavailable'))]
+      } else if (status === 'loading') {
+        content = [h('p', { key: 'loading', className: 'dsh-ctx-settingsNote', role: 'status' }, t('defaults.loading'))]
+      } else if (!writable) {
+        content = [h('p', { key: 'readonly', className: 'dsh-ctx-settingsMessage dsh-ctx-settingsMessageError', role: 'alert' }, t('defaults.readOnly'))]
+      } else {
+        content = [
+          h('div', { key: 'current', className: 'dsh-ctx-settingsCurrent' }, [
+            h('span', { key: 'label' }, t('defaults.currentLabel')),
+            h('span', { key: 'value', className: 'dsh-ctx-settingsCurrentValue' }, currentValue),
+            busy ? h('span', { key: 'saving', className: 'dsh-ctx-settingsNote' }, t('defaults.saving')) : null,
+          ]),
+          h('div', { key: 'presets', className: 'dsh-ctx-settingsGroup' }, [
+            h('span', { key: 'label', className: 'dsh-ctx-settingsLabel' }, t('defaults.presets')),
+            h('div', { key: 'options', className: 'dsh-ctx-settingsGrid' }, chips),
+          ]),
+          h('div', { key: 'custom', className: 'dsh-ctx-settingsGroup' }, [
+            h('span', { key: 'label', className: 'dsh-ctx-settingsLabel' }, t('defaults.custom')),
+            customRow,
+          ]),
+          messages,
+          h('p', { key: 'note', className: 'dsh-ctx-settingsNote' }, t('defaults.note')),
+        ]
+      }
+
+      return h('section', { className: 'dsh-ctx-settings' }, [
+        h('div', { key: 'head', className: 'dsh-ctx-settingsHead' }, [
+          h('h3', { key: 'title', className: 'dsh-ctx-settingsTitle' }, t('defaults.title')),
+          h('p', { key: 'desc', className: 'dsh-ctx-settingsDesc' }, t('defaults.desc')),
+        ]),
+        ...content,
+      ])
+    }
+
     const inject = ['slots', 'locale', 'remote', 'remote:commands', 'remote:session', 'sessions']
 
     function apply(ctx) {
@@ -725,10 +986,16 @@ window.__ModuleLoader__.load({
           fetchProjections: (id, signal) => ctx.remote.session.projections({ sessionId: id }, signal),
         }),
       }, ContextBar))
+
+      ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
+        name: 'plugins.row.config',
+        key: ROW_CONFIG_KEY,
+        locale: 'context-limit',
+      }, DefaultLimitPanel))
     }
 
     // `__test` exposes the pure loader so the offline harness can drive it
     // without a browser; the module loader only reads `inject` and `apply`.
-    return { inject, apply, __test: { loadProjectionView } }
+    return { inject, apply, __test: { loadProjectionView, defaultLimitOps, DefaultLimitPanel } }
   },
 })

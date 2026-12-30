@@ -31,7 +31,7 @@ Git-subdirectory spec); there is no build step.
 | [`@local/dsh-queue-plan`](packages/dsh-queue-plan/README.md) | 队列系统检测与提交参数指引；`queue_info` 工具与 `/queue` | 可选依赖 `ssh-hosts` |
 | [`@local/dsh-session-notify`](packages/dsh-session-notify/README.md) | 会话完成 / 等待回答的桌面通知 | — |
 | [`@local/dsh-math-format`](packages/dsh-math-format/README.md) | 提示模型用 TeX 输出数学公式（页面已内置 KaTeX 渲染） | — |
-| [`@local/dsh-context-limit`](packages/dsh-context-limit/README.md) | 当前对话的上下文上限与接近上限时的自动压缩；`/context` 命令 | 依赖预设内置的 `compaction-basic` |
+| [`@local/dsh-context-limit`](packages/dsh-context-limit/README.md) | 当前对话的上下文上限与接近上限时的自动压缩；`/context` 命令；插件页可设新会话默认上限 | 依赖预设内置的 `compaction-basic` |
 
 ## 安装
 

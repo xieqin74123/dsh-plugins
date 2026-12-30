@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Context limit",
-    "description": "Adds a compact Context control beside the model selector to cap the conversation's context window (follow the model, presets, or a custom token count) and automatically compact older history as usage approaches the cap. The selected cap is kept in the session log and reflected in the context meter; /context shows or changes it."
+    "description": "Adds a compact Context control beside the model selector to cap the conversation's context window (follow the model, presets, or a custom token count) and automatically compact older history as usage approaches the cap. The selected cap is kept in the session log and reflected in the context meter; /context shows or changes it, and the default cap for new sessions can be set on the plugin's configure page."
   }
 }

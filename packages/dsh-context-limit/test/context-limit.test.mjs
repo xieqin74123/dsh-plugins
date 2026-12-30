@@ -18,7 +18,7 @@ import {
   planVirtualWindow,
   resolveCompactionPolicy,
 } from '../lib/window.js'
-import { foldContextLimit, initialState } from '../lib/state.js'
+import { foldContextLimit, initialState, selectedLimitFor } from '../lib/state.js'
 
 const DEFAULT_POLICY = resolveCompactionPolicy(undefined, 'any', 'model')
 
@@ -190,6 +190,19 @@ test('projection fold commits a limit only after a successful /context command',
   assert.equal(state.pendingLimit, undefined)
   assert.equal(state.selectedLimit, 131072)
   assert.equal(state.selectionRevision, 1)
+})
+
+test('the live default applies until a session records a selection', () => {
+  assert.equal(selectedLimitFor(undefined, 131072), 131072)
+  assert.equal(selectedLimitFor(initialState(0), 262144), 262144)
+
+  let chosen = foldContextLimit(initialState(0), { type: 'command/run', data: { commandId: 'c1', name: 'context', args: '128k' } }, FOLD)
+  chosen = foldContextLimit(chosen, { type: 'command/done', data: { commandId: 'c1', kind: 'success' } }, FOLD)
+  assert.equal(selectedLimitFor(chosen, 524288), 131072)
+
+  let auto = foldContextLimit(initialState(262144), { type: 'command/run', data: { commandId: 'c2', name: 'context', args: 'auto' } }, FOLD)
+  auto = foldContextLimit(auto, { type: 'command/done', data: { commandId: 'c2', kind: 'success' } }, FOLD)
+  assert.equal(selectedLimitFor(auto, 524288), 0)
 })
 
 test('projection fold rejects failed or out-of-range selections and clears auto', () => {
