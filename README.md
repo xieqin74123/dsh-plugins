@@ -12,10 +12,11 @@
 DeepSeek Harness（DSH）Web 的一组插件，按 **bundle** 方式安装：把插件的
 GitHub 地址粘贴到 **Plugins → 添加插件** 即可，不需要 npm 包，也不需要构建。
 
-English: seven bundles for DeepSeek Harness Web — SSH execution target,
+English: eight bundles for DeepSeek Harness Web — SSH execution target,
 Python/Conda environment, CPU allocation, GPU sandbox access, batch-queue
-submission guidance, per-session desktop notifications, and math formula
-formatting. Each bundle is
+submission guidance, per-session desktop notifications, math formula
+formatting, and a per-conversation context limit with automatic compaction.
+Each bundle is
 installed from the Plugins page by pasting its GitHub URL (a pnpm
 Git-subdirectory spec); there is no build step.
 
@@ -30,6 +31,7 @@ Git-subdirectory spec); there is no build step.
 | [`@local/dsh-queue-plan`](packages/dsh-queue-plan/README.md) | 队列系统检测与提交参数指引；`queue_info` 工具与 `/queue` | 可选依赖 `ssh-hosts` |
 | [`@local/dsh-session-notify`](packages/dsh-session-notify/README.md) | 会话完成 / 等待回答的桌面通知 | — |
 | [`@local/dsh-math-format`](packages/dsh-math-format/README.md) | 提示模型用 TeX 输出数学公式（页面已内置 KaTeX 渲染） | — |
+| [`@local/dsh-context-limit`](packages/dsh-context-limit/README.md) | 当前对话的上下文上限与接近上限时的自动压缩；`/context` 命令 | 依赖预设内置的 `compaction-basic` |
 
 ## 安装
 
@@ -45,6 +47,7 @@ https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-gpu-access
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-queue-plan
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-session-notify
 https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-math-format
+https://github.com/xieqin74123/dsh-plugins#path:/packages/dsh-context-limit
 ```
 
 `#path:` 是 pnpm 的 Git 子目录语法，DSH 安装器会把整条 spec 交给 pnpm，因此
@@ -76,19 +79,20 @@ git clone https://github.com/xieqin74123/dsh-plugins.git
 
 ## 一起用时是什么样
 
-- 输入框上方是一行 chip：左侧「执行目标」「环境」，右侧「CPU」「GPU」「队列」；首屏
-  （新会话）和会话中的布局一致，左右边缘与输入卡片对齐。
-- 每轮用户消息都会附带一条 `session-settings` 上下文快照（五个插件合并为
-  一条），长对话或上下文压缩后 Agent 也不会忘记当前设置；Agent 自己的多步
-  工具循环不会重复注入。
+- 输入框上方是一行 chip：左侧「执行目标」「环境」，右侧「CPU」「GPU」「队列」；
+  首屏（新会话）和会话中的布局一致，左右边缘与输入卡片对齐。模型选择器旁（输入框
+  右下角）是「上下文」控件与通知铃铛。
+- 每轮用户消息都会附带一条 `session-settings` 上下文快照（六个插件合并为
+  一条；上下文上限只在设置了上限时附带），长对话或上下文压缩后 Agent 也不会
+  忘记当前设置；Agent 自己的多步工具循环不会重复注入。
 - `dsh-session-notify` 在输入框右下角、模型选择器旁显示一个铃铛，按会话
   开关桌面通知（默认开启）。
 
 ## 配置
 
 每个插件在 profile 的 patch 层里各有一行（`ssh-hosts`、`python-env`、
-`cpu-alloc`、`gpu-access`、`queue-plan`、`session-notify`），可配置字段见
-各插件 README 的「配置」一节。
+`cpu-alloc`、`gpu-access`、`queue-plan`、`session-notify`、`context-limit`），
+可配置字段见各插件 README 的「配置」一节。
 
 ## 安全
 
@@ -112,6 +116,9 @@ dsh-plugins/
     ├── dsh-python-env/
     ├── dsh-cpu-alloc/
     ├── dsh-gpu-access/
+    ├── dsh-queue-plan/
+    ├── dsh-math-format/
+    ├── dsh-context-limit/
     └── dsh-session-notify/
 ```
 
@@ -126,6 +133,8 @@ dsh-plugins/
 ```sh
 node scripts/check.mjs
 node packages/dsh-session-notify/test/harness.mjs
+node --test packages/dsh-context-limit/test/context-limit.test.mjs
+node --test packages/dsh-context-limit/test/client-loader.test.mjs
 ```
 
 本地开发时，用 Plugins 页面安装本地目录（方式二）即可热加载。

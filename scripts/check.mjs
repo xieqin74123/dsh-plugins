@@ -89,6 +89,18 @@ try {
   fail(`ssh-hosts target policy tests failed\n${String(error.stdout ?? '')}${String(error.stderr ?? '')}`)
 }
 
+try {
+  execFileSync(process.execPath, ['--test',
+    join(packagesDir, 'dsh-context-limit/test/context-limit.test.mjs'),
+    join(packagesDir, 'dsh-context-limit/test/client-loader.test.mjs')], {
+    encoding: 'utf8',
+    stdio: 'pipe',
+  })
+  ok('context-limit tests')
+} catch (error) {
+  fail(`context-limit tests failed\n${String(error.stdout ?? '')}${String(error.stderr ?? '')}`)
+}
+
 if (failures.length > 0) {
   console.error(`\n${failures.length} check(s) failed`)
   process.exit(1)

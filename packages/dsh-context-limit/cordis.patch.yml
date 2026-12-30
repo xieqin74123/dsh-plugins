@@ -1,0 +1,17 @@
+# Insert the context-limit selector and its settings. A later profile patch can
+# override `config` by matching this row id.
+- insert:
+    - id: context-limit
+      name: '@local/dsh-context-limit'
+      config:
+        defaultLimitTokens: 0
+        presets:
+          - 131072
+          - 262144
+          - 524288
+          - 1048576
+        thresholdRatio: 0.85
+        minLimitTokens: 32768
+        maxLimitTokens: 16777216
+        autoCompact: true
+        enableCommands: true
